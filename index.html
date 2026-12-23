@@ -2,957 +2,2253 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Absensi QR Otomatis + Notifikasi WA Ortu</title>
-  <!-- Library Scan QR & Generator QR -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lip Motion Reader Studio — 9:16 Silent Speech HUD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --green: #16a34a;
-      --amber: #d97706;
-      --red: #dc2626;
-      --blue: #2563eb;
+      --bg: #071318;
+      --panel: #0d1f26;
+      --panel-2: #112932;
+      --border: #1e3f4c;
+      --text: #e6f4f6;
+      --muted: #8ab0bc;
+      --cyan: #2dd4bf;
+      --cyan-soft: #ccfbf1;
+      --orange: #f97316;
+      --green: #22c55e;
+      --danger: #ef4444;
+      --paper: #fbf7ee;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 86px; line-height: 1.45; }
-
-    header {
-      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-      color: #fff;
-      padding: 16px 18px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
-    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; max-width: 960px; margin: 0 auto; }
-    .header-title h1 { font-size: 1.1rem; font-weight: 700; }
-    .header-title p { font-size: 0.78rem; opacity: 0.9; margin-top: 2px; }
-    .mode-badge {
-      font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
-      white-space: nowrap;
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100%;
+      overflow-x: hidden;
     }
-    .mode-badge.online { background: #dcfce7; color: #166534; border-color: #86efac; }
 
-    main { max-width: 960px; margin: 16px auto; padding: 0 14px; }
+    .app-shell {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
 
-    .tab-section { display: none; }
-    .tab-section.active { display: block; animation: fadeIn 0.2s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media (min-width: 900px) {
+      .app-shell {
+        grid-template-columns: minmax(340px, 430px) 1fr;
+        align-items: start;
+        padding: 18px;
+        gap: 20px;
+      }
+    }
 
-    .card {
-      background: var(--card);
+    .https-warn {
+      display: none;
+      grid-column: 1 / -1;
+      background: rgba(249, 115, 22, 0.14);
+      border: 1px solid rgba(249, 115, 22, 0.55);
+      color: #fed7aa;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .https-warn.show { display: block; }
+
+    /* Header */
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(135deg, #0c222a, #0a1920);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .card h2 { font-size: 1rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-
-    /* Scanner */
-    #qr-reader {
-      width: 100%;
-      max-width: 420px;
-      margin: 0 auto 12px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 2px dashed #cbd5e1;
-      background: #0f172a;
-      min-height: 240px;
-    }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; }
-    button {
-      cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px;
-      font-weight: 600; font-size: 0.88rem; transition: 0.15s;
-    }
-    button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-dark); }
-    .btn-secondary { background: #e2e8f0; color: var(--text); }
-    .btn-danger { background: #fee2e2; color: var(--red); }
-    .btn-sm { padding: 6px 10px; font-size: 0.76rem; border-radius: 7px; }
-
-    /* Result & WA Preview */
-    .scan-alert {
-      display: none; border-radius: 12px; padding: 14px; margin-top: 12px; border-left: 5px solid var(--green);
-      background: #f0fdf4;
-    }
-    .scan-alert.warn { border-left-color: var(--amber); background: #fffbeb; }
-    .scan-alert.err { border-left-color: var(--red); background: #fef2f2; }
-    .wa-bubble {
-      margin-top: 10px; background: #e7ffdb; border: 1px solid #bbf7d0;
-      border-radius: 10px; padding: 10px 12px; font-size: 0.8rem;
-      white-space: pre-wrap; color: #14532d;
+      padding: 10px 14px;
     }
 
-    /* Stats Grid */
-    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-    @media (max-width: 560px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
-    .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
-    .stat-num { font-size: 1.45rem; font-weight: 800; }
-    .stat-lbl { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
-    .c-green { color: var(--green); }
-    .c-amber { color: var(--amber); }
-    .c-red { color: var(--red); }
-    .c-blue { color: var(--blue); }
-
-    /* Inputs */
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select, .field textarea {
-      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 9px;
-      font-size: 0.9rem; background: #fff;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .field input:focus, .field textarea:focus { outline: 2px solid #99f6e4; border-color: var(--primary); }
 
-    details.batch-box {
-      margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #f8fafc;
+    .brand-dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: radial-gradient(circle at center, #2dd4bf 0%, #0f766e 65%, #0b252c 100%);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.35);
+      flex-shrink: 0;
     }
-    details.batch-box summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; color: var(--primary-dark); }
 
-    /* Checklist List */
-    .student-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding: 12px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    .brand-dot svg {
+      width: 21px;
+      height: 21px;
+      stroke: #fff;
     }
-    .student-item:last-child { border-bottom: none; }
-    .st-name { font-weight: 700; font-size: 0.94rem; }
-    .st-meta { font-size: 0.77rem; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-    .badge {
-      display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 3px 8px;
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 5px 10px;
       border-radius: 999px;
+      background: #09181e;
+      border: 1px solid var(--border);
+      color: var(--cyan-soft);
+      white-space: nowrap;
     }
-    .b-hadir { background: #dcfce7; color: #166534; }
-    .b-terlambat { background: #fef3c7; color: #92400e; }
-    .b-belum { background: #f1f5f9; color: #475569; }
-    .b-lain { background: #dbeafe; color: #1e40af; }
-    .b-alpa { background: #fee2e2; color: #991b1b; }
-    .b-wa { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 
-    /* QR Cards Grid */
-    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-    .qr-card {
-      border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 14px;
-      text-align: center; background: #fff; page-break-inside: avoid;
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
     }
-    .qr-card .qr-school { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary); font-weight: 800; }
-    .qr-card .qr-box { display: flex; justify-content: center; margin: 10px 0; }
-    .qr-card .qr-name { font-weight: 800; font-size: 0.95rem; }
-    .qr-card .qr-id { font-size: 0.76rem; color: var(--muted); font-family: monospace; margin-bottom: 8px; }
 
-    /* Bottom Navigation */
-    nav.bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
-      border-top: 1px solid var(--border); display: flex; justify-content: space-around;
-      padding: 8px 6px; z-index: 30; box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
-    }
-    .nav-btn {
-      background: transparent; color: var(--muted); flex: 1; max-width: 140px;
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      padding: 6px 4px; font-size: 0.73rem; border-radius: 10px;
-    }
-    .nav-btn.active { color: var(--primary); background: #f0fdfa; font-weight: 700; }
-    .nav-icon { font-size: 1.2rem; }
+    .status-dot.active { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .status-dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.rec { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: pulse 1s infinite; }
+    .status-dot.warn { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
 
-    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
-
-    /* Print Mode untuk Cetak Semua Kartu QR */
-    @media print {
-      header, nav.bottom-nav, .no-print, #tab-scan, #tab-checklist, #tab-settings { display: none !important; }
-      #tab-qr { display: block !important; }
-      body { background: #fff; padding: 0; }
-      .card { border: none; box-shadow: none; padding: 0; }
-      .qr-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
     }
+
+    /* Stage */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      aspect-ratio: 9 / 16;
+      background: #040c10;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #hudCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .tap-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(7, 19, 24, 0.85);
+      border: 1px solid rgba(45, 212, 191, 0.5);
+      color: var(--cyan-soft);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+      transition: opacity 0.25s;
+    }
+
+    .tap-hint.hidden { opacity: 0; }
+
+    /* Playback bar */
+    .playback-bar {
+      width: 100%;
+      max-width: 400px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .playback-bar.visible { display: flex; }
+
+    .pb-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pb-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 78px;
+      text-align: right;
+    }
+
+    /* Controls */
+    .controls-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+    }
+
+    .card-highlight {
+      border-color: rgba(45, 212, 191, 0.5);
+      background: linear-gradient(180deg, #0e262f, #0c1d24);
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #94a3b8;
+    }
+
+    .badge.ok {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.55);
+    }
+
+    .badge.speaking {
+      background: rgba(249, 115, 22, 0.22);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.6);
+    }
+
+    .badge.err {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #14b8a6, #0d9488);
+      border-color: #2dd4bf;
+      color: #03201e;
+    }
+
+    .btn-orange {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: #fb923c;
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .btn-tab.active {
+      background: rgba(45, 212, 191, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan-soft);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .hidden-input { display: none; }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .control-row:last-child { margin-bottom: 0; }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .control-label strong {
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .toggle-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #09181e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-chip input {
+      accent-color: var(--cyan);
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+
+    /* Visual Lip Meter */
+    .meter-box {
+      background: #08151b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: #0f252e;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2dd4bf, #f97316);
+      transition: width 0.06s linear;
+    }
+
+    .meter-thresh {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 6px #fff;
+      left: 20%;
+    }
+
+    .meter-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      background: #08151b;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .text-input:focus, .select-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .ai-log {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--cyan-soft);
+      background: #08151b;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      min-height: 44px;
+      white-space: pre-wrap;
+    }
+
+    .seq-preview-wrap {
+      margin-top: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .seq-preview-wrap.show { display: flex; }
+
+    .seq-preview-wrap img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #050e12;
+    }
+
+    .tips-box {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .tips-box ul { margin: 6px 0 0 18px; padding: 0; }
+    .tips-box li { margin-bottom: 4px; }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="header-top">
-    <div class="header-title">
-      <h1 id="hdr-title">Absensi QR Otomatis</h1>
-      <p id="hdr-date">Memuat tanggal...</p>
+  <div class="app-shell">
+    <div id="httpsWarn" class="https-warn">
+      <strong>Info Izin Kamera:</strong> Halaman ini dibuka lewat <code>file://</code> atau non-HTTPS. Fitur <strong>Upload Video</strong> tetap berjalan penuh, namun <strong>Kamera Live</strong> di HP membutuhkan <strong>HTTPS</strong> (seperti GitHub Pages) atau <code>localhost</code>.
     </div>
-    <span id="mode-badge" class="mode-badge">Mode Demo Lokal</span>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+            <path d="M4 12c2.5-3.5 5-4.5 8-3 3-1.5 5.5-.5 8 3-2.5 4-5.5 5.5-8 5.5S6.5 16 4 12z"></path>
+            <path d="M5 12h14" stroke-dasharray="2 2"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Lip Motion Reader Studio</div>
+          <div class="brand-sub">Silent Visual Lip-Tracking • Auto-Detect Gemini Vision • 9:16 HUD</div>
+        </div>
+      </div>
+      <div class="status-pill">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">IDLE</span>
+      </div>
+    </header>
+
+    <!-- LEFT: 9:16 LIVE HUD CANVAS -->
+    <section class="stage-col">
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="hudCanvas" width="720" height="1280"></canvas>
+        <div id="tapHint" class="tap-hint">1. Pilih Video/Kamera • 2. Ketuk MULUT objek</div>
+      </div>
+
+      <!-- Playback Bar -->
+      <div id="playbackBar" class="playback-bar">
+        <div class="pb-row">
+          <button id="btnPlayPause" class="btn btn-primary btn-sm">▶ Play</button>
+          <input id="seekSlider" type="range" min="0" max="1000" value="0" />
+          <span id="pbTime" class="pb-time">00:00 / 00:00</span>
+        </div>
+        <div class="pb-row" style="justify-content: space-between;">
+          <div style="display:flex; gap:6px;">
+            <button id="btnSpeedHalf" class="btn btn-sm">0.5x</button>
+            <button id="btnSpeedNorm" class="btn btn-sm btn-tab active">1.0x</button>
+            <button id="btnRestartVid" class="btn btn-sm">↺ Ulang</button>
+          </div>
+          <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); cursor:pointer;">
+            <input id="chkMuteVideo" type="checkbox" checked style="accent-color:var(--cyan);" />
+            Bisu (Tanpa Suara)
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: CONTROLS -->
+    <section class="controls-col">
+      <!-- 1. AUTO-DETECT GEMINI API (PRIORITAS UTAMA) -->
+      <div class="card card-highlight">
+        <h2 class="card-title">
+          <span>1. Koneksi Gemini AI (Auto-Deteksi 100%)</span>
+          <span id="apiBadge" class="badge">BELUM TERHUBUNG</span>
+        </h2>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Gemini API Key (AI Studio)</span>
+            <strong id="activeModelLabel">Model: -</strong>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input id="apiKeyInput" class="text-input" type="password" placeholder="Tempel API Key AIzaSy... lalu klik Deteksi" autocomplete="off" />
+            <button id="btnVerifyKey" class="btn btn-primary btn-sm" style="white-space:nowrap;">🔍 Deteksi Otomatis</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Model Vision Terdeteksi Otomatis (Auto-Fallback Aktif)</span>
+            <strong id="modelCountLabel">0 model</strong>
+          </div>
+          <select id="modelSelect" class="select-input">
+            <option value="">-- Masukkan API Key lalu klik Deteksi Otomatis --</option>
+          </select>
+        </div>
+
+        <div id="apiDiagLog" class="ai-log" style="margin-top:6px; min-height:36px;">
+          Tempel Gemini API Key lalu tekan <strong>Deteksi Otomatis</strong>. Aplikasi akan memindai semua model aktif di akun Anda, mengetes koneksi live, dan memilih model Vision terbaik secara otomatis.
+        </div>
+      </div>
+
+      <!-- 2. Video / Camera Source & Export -->
+      <div class="card">
+        <h2 class="card-title">2. Sumber Video &amp; Ekspor 9:16</h2>
+        <div class="tabs">
+          <button id="tabUpload" class="btn btn-tab active">📁 Upload Video</button>
+          <button id="tabCamera" class="btn btn-tab">📷 Kamera Live</button>
+        </div>
+
+        <div id="panelUpload" class="btn-grid-2">
+          <button id="btnPickVideo" class="btn btn-primary">Pilih Video</button>
+          <input id="videoInput" class="hidden-input" type="file" accept="video/*" />
+          <button id="btnRecordUpload" class="btn btn-orange" disabled>⏺ Rekam 9:16</button>
+        </div>
+
+        <div id="panelCamera" class="btn-grid-3" style="display:none;">
+          <button id="btnStartCam" class="btn btn-primary">Mulai Cam</button>
+          <button id="btnFlipCam" class="btn" disabled>🔄 Putar</button>
+          <button id="btnRecordCam" class="btn btn-orange" disabled>⏺ Rekam</button>
+        </div>
+
+        <div style="margin-top:8px; display:flex; gap:8px;">
+          <button id="btnUnlock" class="btn btn-sm" style="flex:1;">🎯 Kunci Ulang Mulut</button>
+          <button id="btnClearFrames" class="btn btn-sm" style="flex:1;">🧹 Reset Buffer</button>
+          <button id="btnClearText" class="btn btn-sm" style="flex:1;">🗑 Hapus Teks</button>
+        </div>
+      </div>
+
+      <!-- 3. Silent Visual Lip Motion Detector -->
+      <div class="card">
+        <h2 class="card-title">
+          <span>3. Sensor Gerak Bibir (100% Visual, Tanpa Suara)</span>
+          <span id="lipStateBadge" class="badge">DIAM</span>
+        </h2>
+
+        <div class="meter-box">
+          <div class="meter-meta">
+            <span>Aktivitas Gerak Bibir &amp; Bukaan Mulut</span>
+            <span id="lipMotionText">0% • Buffer: 0/16 frame</span>
+          </div>
+          <div class="meter-track">
+            <div id="meterFill" class="meter-fill"></div>
+            <div id="meterThresh" class="meter-thresh"></div>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Sensitivitas Deteksi Gerak Bibir</span>
+            <strong id="valLipThresh">16%</strong>
+          </div>
+          <input id="lipThresh" type="range" min="4" max="60" value="16" />
+        </div>
+
+        <div class="toggle-grid" style="margin-top:8px;">
+          <label class="toggle-chip">
+            <span>Auto-Baca saat Jeda</span>
+            <input id="chkAutoDecode" type="checkbox" />
+          </label>
+          <label class="toggle-chip">
+            <span>Rekam Frame Terus</span>
+            <input id="chkAlwaysCapture" type="checkbox" checked />
+          </label>
+          <label class="toggle-chip">
+            <span>Mirror Kamera</span>
+            <input id="chkMirror" type="checkbox" />
+          </label>
+          <label class="toggle-chip">
+            <span>Tampilkan HUD 3-Panel</span>
+            <input id="chkShowHud" type="checkbox" checked />
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Zoom Panel Mulut</span>
+            <strong id="valZoom">3.8x</strong>
+          </div>
+          <input id="zoomSlider" type="range" min="2.2" max="5.5" step="0.2" value="3.8" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Smoothing Pelacakan Mulut</span>
+            <strong id="valSmooth">0.30</strong>
+          </div>
+          <input id="smoothSlider" type="range" min="0.1" max="0.8" step="0.05" value="0.30" />
+        </div>
+      </div>
+
+      <!-- 4. Lip Reading Decoder Controls -->
+      <div class="card">
+        <h2 class="card-title">4. Dekode Ucapan Tanpa Suara (Lip-Reading AI)</h2>
+
+        <div class="btn-grid-2" style="margin-bottom:10px;">
+          <div class="control-row" style="margin:0;">
+            <div class="control-label"><span>Bahasa Pembicara</span></div>
+            <select id="langSelect" class="select-input">
+              <option value="id" selected>Bahasa Indonesia</option>
+              <option value="en">English</option>
+              <option value="auto">Otomatis (ID / EN)</option>
+            </select>
+          </div>
+          <div class="control-row" style="margin:0;">
+            <div class="control-label"><span>Konteks (Opsional)</span></div>
+            <input id="contextInput" class="text-input" type="text" placeholder="mis. perkenalan, angka, berita" />
+          </div>
+        </div>
+
+        <div class="btn-grid-2">
+          <button id="btnDecodeLips" class="btn btn-primary">👄 Baca Gerak Bibir (AI)</button>
+          <button id="btnTogglePreview" class="btn">🎞 Lihat Urutan Bibir</button>
+        </div>
+
+        <div class="control-row" style="margin-top:10px;">
+          <div class="control-label">
+            <span>Teks Panel Kertas (Bisa Diedit Manual)</span>
+            <strong>Sinkron Live</strong>
+          </div>
+          <input id="manualTextInput" class="text-input" type="text" placeholder="Hasil bacaan bibir muncul di sini..." />
+        </div>
+
+        <div id="aiDecodeLog" class="ai-log">
+          Kunci mulut objek dengan mengetuk bibirnya di video/kamera. Saat bibir bergerak berbicara, urutan frame bibir terekam otomatis—lalu klik <strong>Baca Gerak Bibir (AI)</strong> (atau aktifkan <em>Auto-Baca saat Jeda</em>).
+        </div>
+
+        <div id="seqPreviewWrap" class="seq-preview-wrap">
+          <span style="font-size:11px; color:var(--muted);">Sequence Contact Sheet terakhir yang dikirim ke AI:</span>
+          <img id="seqPreviewImg" alt="Sequence lip frames" />
+        </div>
+      </div>
+
+      <!-- 5. Tips -->
+      <div class="card tips-box">
+        <h2 class="card-title" style="margin-bottom:4px;">Tips Agar Bacaan Bibir Maksimal</h2>
+        <ul>
+          <li><strong>Wajah Menghadap Kamera:</strong> Sudut depan (frontal) dengan pencahayaan merata di area bibir memberi bentuk visem (A, I, U, E, O, B/P/M, F/V) paling jelas.</li>
+          <li><strong>Kalimat Pendek 1–4 Kata:</strong> Buffer merekam hingga 16 frame berurutan (~3,2 detik). Untuk hasil paling tajam, baca per frasa pendek lalu tekan <em>Reset Buffer</em> untuk frasa berikutnya.</li>
+          <li><strong>Isi Konteks Topik:</strong> Karena huruf seperti P/B/M terlihat identik di bibir, mengisi kolom <em>Konteks</em> (misalnya "sapaan" atau "nama makanan") membantu AI memilih kata yang tepat secara drastis.</li>
+        </ul>
+      </div>
+    </section>
   </div>
-</header>
 
-<main>
-  <!-- TAB 1: SCAN QR -->
-  <section id="tab-scan" class="tab-section active">
-    <div class="card">
-      <h2>
-        <span>Pemindai Barcode Siswa</span>
-        <span style="font-size:0.78rem;color:var(--muted);">Batas: <strong id="lbl-batas">07:00</strong> WIB</span>
-      </h2>
+  <!-- Hidden Video Source -->
+  <video id="srcVideo" playsinline webkit-playsinline crossorigin="anonymous" style="display:none;"></video>
 
-      <div id="qr-reader"></div>
+  <script>
+    (() => {
+      // ==========================================================
+      // CONSTANTS & STATE
+      // ==========================================================
+      const W = 720;
+      const H = 1280;
+      const TW = 360;
+      const TH = 640;
 
-      <div class="btn-row">
-        <button class="btn-primary" id="btn-start-scan" onclick="startScanner()">Mulai Kamera Scan</button>
-        <button class="btn-secondary" id="btn-stop-scan" onclick="stopScanner()" style="display:none;">Hentikan Kamera</button>
-      </div>
+      // Larger patch (25x25 on 360x640) covers mouth + upper lip/philtrum anchor
+      // so tracking remains stable even when jaw opens wide during speech
+      const PATCH_R = 12;
+      const PATCH_SIZE = PATCH_R * 2 + 1;
+      const SEARCH_R = 26;
 
-      <!-- Input Manual Cepat (Cadangan jika kamera tidak dipakai) -->
-      <div style="display:flex; gap:8px; margin-top:10px;">
-        <input type="text" id="manual-id-input" placeholder="Atau ketik ID Siswa (mis: SISWA-001)..."
-               style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px;"
-               onkeydown="if(event.key==='Enter') submitManualId()" />
-        <button class="btn-primary" onclick="submitManualId()">Catat</button>
-      </div>
-      <p class="hint">Tip: Fitur kamera aktif penuh saat dibuka lewat tautan HTTPS (GitHub Pages).</p>
+      // Lip Kinematics ROI inside tracked center
+      const ROI_W = 28;
+      const ROI_H = 20;
 
-      <!-- Hasil Scan & Preview Chat WA -->
-      <div id="scan-alert" class="scan-alert">
-        <div id="scan-alert-title" style="font-weight:800; font-size:0.98rem;"></div>
-        <div id="scan-alert-desc" style="font-size:0.84rem; margin-top:3px;"></div>
-        <div id="wa-preview-box" class="wa-bubble" style="display:none;"></div>
-      </div>
-    </div>
-  </section>
+      const MAX_LIP_FRAMES = 16;
+      const CAPTURE_INTERVAL_MS = 200; // ~5 FPS sequential lip snapshots (~3.2s window)
 
-  <!-- TAB 2: CHECKLIST & REPORT -->
-  <section id="tab-checklist" class="tab-section">
-    <div class="stats-grid">
-      <div class="stat-box"><div class="stat-num c-green" id="st-hadir">0</div><div class="stat-lbl">Hadir</div></div>
-      <div class="stat-box"><div class="stat-num c-amber" id="st-terlambat">0</div><div class="stat-lbl">Terlambat</div></div>
-      <div class="stat-box"><div class="stat-num c-blue" id="st-izin">0</div><div class="stat-lbl">Sakit / Izin</div></div>
-      <div class="stat-box"><div class="stat-num c-red" id="st-belum">0</div><div class="stat-lbl">Belum / Alpa</div></div>
-    </div>
+      const canvas = document.getElementById('hudCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
 
-    <div class="card">
-      <h2>
-        <span>Checklist Kehadiran Hari Ini</span>
-        <div style="display:flex; gap:6px;">
-          <button class="btn-secondary btn-sm" onclick="syncData()">Refresh</button>
-          <button class="btn-primary btn-sm" onclick="exportCSV()">Unduh CSV</button>
-        </div>
-      </h2>
-      <div class="field" style="margin-bottom:10px;">
-        <input type="text" id="search-siswa" placeholder="Cari nama atau ID siswa..." oninput="renderChecklist()" />
-      </div>
-      <div id="checklist-container"></div>
-    </div>
-  </section>
+      const trackCanvas = document.createElement('canvas');
+      trackCanvas.width = TW;
+      trackCanvas.height = TH;
+      const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
 
-  <!-- TAB 3: GENERATOR KARTU QR SISWA -->
-  <section id="tab-qr" class="tab-section">
-    <div class="card no-print">
-      <h2>Tambah Siswa & Buat Barcode</h2>
-      <div class="form-grid">
-        <div class="field"><label>ID Siswa (Unik)</label><input type="text" id="in-id" placeholder="SISWA-004" /></div>
-        <div class="field"><label>Nama Lengkap</label><input type="text" id="in-nama" placeholder="Rizky Pratama" /></div>
-        <div class="field"><label>Kelas</label><input type="text" id="in-kelas" placeholder="X-A" /></div>
-        <div class="field"><label>Nama Orang Tua/Wali</label><input type="text" id="in-ortu" placeholder="Ibu Sari" /></div>
-        <div class="field"><label>No. WA Ortu (Awali 62)</label><input type="tel" id="in-wa" placeholder="6281234567890" /></div>
-      </div>
-      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-primary" id="btn-add-siswa" onclick="tambahSiswaBaru()">+ Simpan & Buat QR</button>
-        <button class="btn-secondary" onclick="window.print()">Cetak Semua Kartu QR</button>
-      </div>
+      const frameCanvas = document.createElement('canvas');
+      frameCanvas.width = W;
+      frameCanvas.height = H;
+      const frameCtx = frameCanvas.getContext('2d', { alpha: false });
 
-      <!-- Impor Massal Praktis dari HP -->
-      <details class="batch-box">
-        <summary>+ Impor Banyak Siswa Sekaligus (Copy-Paste dari WA / Catatan)</summary>
-        <p class="hint" style="margin:6px 0 8px;">
-          Tulis 1 siswa per baris dengan pemisah koma:<br/>
-          <code>ID_Siswa, Nama_Siswa, Kelas, Nama_Ortu, No_WA_Ortu</code>
-        </p>
-        <div class="field">
-          <textarea id="batch-input" rows="4" placeholder="SISWA-004, Rizky Pratama, X-A, Ibu Sari, 6281234567893&#10;SISWA-005, Nadia Putri, X-A, Bpk. Agus, 6281234567894"></textarea>
-        </div>
-        <div style="margin-top:8px;">
-          <button class="btn-primary btn-sm" id="btn-batch-add" onclick="imporBanyakSiswa()">Impor Semua Baris</button>
-        </div>
-      </details>
-    </div>
+      // Contact sheet canvas (4x4 grid of lip frames for Gemini Vision)
+      const sheetCanvas = document.createElement('canvas');
+      sheetCanvas.width = 800;
+      sheetCanvas.height = 680;
+      const sheetCtx = sheetCanvas.getContext('2d');
 
-    <div class="card">
-      <h2 class="no-print">Daftar Kartu QR Siswa (<span id="qr-count">0</span>)</h2>
-      <div id="qr-cards-grid" class="qr-grid"></div>
-    </div>
-  </section>
+      const video = document.getElementById('srcVideo');
 
-  <!-- TAB 4: PENGATURAN -->
-  <section id="tab-settings" class="tab-section">
-    <div class="card">
-      <h2>Pengaturan Koneksi & Kelas</h2>
-      <div class="form-grid" style="grid-template-columns:1fr;">
-        <div class="field">
-          <label>URL Web App Google Apps Script (Kosongkan untuk Mode Demo Lokal)</label>
-          <input type="url" id="set-gas-url" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-        <div class="field">
-          <label>PIN Akses (Opsional, samakan dengan ACCESS_PIN di Apps Script)</label>
-          <input type="password" id="set-pin" placeholder="Kosongkan jika tidak pakai PIN" />
-        </div>
-        <div class="field">
-          <label>Nama Kelas / Judul Aplikasi</label>
-          <input type="text" id="set-kelas" placeholder="Absensi Kelas X-A" />
-        </div>
-        <div class="field">
-          <label>Batas Jam Masuk Tepat Waktu (Lewat jam ini = Terlambat)</label>
-          <input type="time" id="set-batas" value="07:00" />
-        </div>
-      </div>
-      <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-primary" onclick="saveSettings()">Simpan & Hubungkan</button>
-        <button class="btn-danger" onclick="resetDemoData()">Reset Data Demo Lokal</button>
-      </div>
-      <p class="hint" id="settings-status"></p>
-    </div>
+      const state = {
+        mode: 'upload',
+        hasSource: false,
+        facingMode: 'user',
+        mediaStream: null,
 
-    <div class="card">
-      <h2>Keamanan Token WhatsApp</h2>
-      <p style="font-size:0.84rem; color:var(--muted);">
-        Token API WhatsApp Gateway (misalnya Fonnte) <strong>tidak</strong> disimpan di halaman web ini agar tidak terbaca orang lain di GitHub.
-        Simpan token tersebut di menu <strong>Project Settings - Script Properties</strong> pada Google Apps Script dengan nama properti <code>WA_TOKEN</code>.
-      </p>
-    </div>
-  </section>
-</main>
+        // Tracker
+        locked: false,
+        tx: TW / 2,
+        ty: TH / 2,
+        smoothX: TW / 2,
+        smoothY: TH / 2,
+        vx: 0,
+        vy: 0,
+        confidence: 0,
+        template: null,
 
-<nav class="bottom-nav">
-  <button class="nav-btn active" onclick="switchTab('scan', this)"><span class="nav-icon">📷</span><span>Scan QR</span></button>
-  <button class="nav-btn" onclick="switchTab('checklist', this)"><span class="nav-icon">✅</span><span>Checklist</span></button>
-  <button class="nav-btn" onclick="switchTab('qr', this)"><span class="nav-icon">🪪</span><span>Kartu QR</span></button>
-  <button class="nav-btn" onclick="switchTab('settings', this)"><span class="nav-icon">⚙️</span><span>Pengaturan</span></button>
-</nav>
+        // Silent Lip Kinematics (100% Visual)
+        prevMouthLuma: null,
+        lipFlux: 0,      // 0..100
+        lipAperture: 0,  // 0..100
+        speechScore: 0,  // 0..100 combined
+        isSpeaking: false,
+        lastSpeechMs: 0,
+        autoDecodedThisPause: true,
+        fluxHistory: new Array(70).fill(0),
+        apertureHistory: new Array(70).fill(0),
 
-<script>
-  // ================= STATE & PENYIMPANAN =================
-  const DEFAULT_SETTINGS = {
-    gasUrl: "",
-    pin: "",
-    namaKelas: "Absensi QR Kelas X-A",
-    batasJam: "07:00"
-  };
+        // Sequential Lip Frame Buffer (for Gemini Vision lip-reading)
+        lipFrames: [], // Array of { canvas, ts, score }
+        lastCaptureMs: 0,
 
-  const SAMPLE_SISWA = [
-    { id: "SISWA-001", nama: "Ahmad Fauzi", kelas: "X-A", namaOrtu: "Bpk. Hendra", waOrtu: "6281234567890" },
-    { id: "SISWA-002", nama: "Siti Rahmawati", kelas: "X-A", namaOrtu: "Ibu Aminah", waOrtu: "6281234567891" },
-    { id: "SISWA-003", nama: "Budi Santoso", kelas: "X-A", namaOrtu: "Bpk. Slamet", waOrtu: "6281234567892" }
-  ];
+        // Gemini Auto-Discovery & Fallback Engine
+        apiBase: 'https://generativelanguage.googleapis.com/v1beta',
+        apiVerified: false,
+        detectedModels: [], // Ranked list of working model IDs (without "models/" prefix)
+        activeModel: '',
+        isDecoding: false,
 
-  let settings = JSON.parse(localStorage.getItem("absen_qr_settings") || "null") || { ...DEFAULT_SETTINGS };
-  let siswaList = [];
-  let absensiHariIni = [];
-  let html5QrCode = null;
-  let isScanning = false;
-  let scanCooldown = false;
+        // Decoded Paper Text
+        decodedFullText: '',
+        decodedVisibleCount: 0,
+        lastCharRevealMs: 0,
 
-  // ================= UTILITAS =================
-  function getTodayISO() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
+        // Recording
+        recorder: null,
+        recordedChunks: [],
+        isRecording: false,
+      };
 
-  function getTimeNow() {
-    return new Date().toLocaleTimeString("id-ID", { hour12: false }).replace(/\./g, ":");
-  }
+      // ==========================================================
+      // UI ELEMENTS
+      // ==========================================================
+      const el = {
+        httpsWarn: document.getElementById('httpsWarn'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        tapHint: document.getElementById('tapHint'),
+        playbackBar: document.getElementById('playbackBar'),
+        btnPlayPause: document.getElementById('btnPlayPause'),
+        seekSlider: document.getElementById('seekSlider'),
+        pbTime: document.getElementById('pbTime'),
+        btnSpeedHalf: document.getElementById('btnSpeedHalf'),
+        btnSpeedNorm: document.getElementById('btnSpeedNorm'),
+        btnRestartVid: document.getElementById('btnRestartVid'),
+        chkMuteVideo: document.getElementById('chkMuteVideo'),
 
-  function escapeHtml(str) {
-    return String(str || "").replace(/[&<>"']/g, m => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
-    }[m]));
-  }
+        apiBadge: document.getElementById('apiBadge'),
+        activeModelLabel: document.getElementById('activeModelLabel'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        btnVerifyKey: document.getElementById('btnVerifyKey'),
+        modelCountLabel: document.getElementById('modelCountLabel'),
+        modelSelect: document.getElementById('modelSelect'),
+        apiDiagLog: document.getElementById('apiDiagLog'),
 
-  function playBeep(ok = true) {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = ok ? "sine" : "sawtooth";
-      osc.frequency.value = ok ? 920 : 280;
-      gain.gain.value = 0.15;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + (ok ? 0.14 : 0.28));
-    } catch (e) {}
-  }
+        tabUpload: document.getElementById('tabUpload'),
+        tabCamera: document.getElementById('tabCamera'),
+        panelUpload: document.getElementById('panelUpload'),
+        panelCamera: document.getElementById('panelCamera'),
+        btnPickVideo: document.getElementById('btnPickVideo'),
+        videoInput: document.getElementById('videoInput'),
+        btnRecordUpload: document.getElementById('btnRecordUpload'),
+        btnStartCam: document.getElementById('btnStartCam'),
+        btnFlipCam: document.getElementById('btnFlipCam'),
+        btnRecordCam: document.getElementById('btnRecordCam'),
+        btnUnlock: document.getElementById('btnUnlock'),
+        btnClearFrames: document.getElementById('btnClearFrames'),
+        btnClearText: document.getElementById('btnClearText'),
 
-  // ================= NAVIGASI TAB =================
-  function switchTab(tabName, btn) {
-    document.querySelectorAll(".tab-section").forEach(el => el.classList.remove("active"));
-    document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
-    document.getElementById("tab-" + tabName).classList.add("active");
-    if (btn) btn.classList.add("active");
-    if (tabName !== "scan" && isScanning) stopScanner();
-    if (tabName === "qr") renderQRCards();
-    if (tabName === "checklist") renderChecklist();
-  }
+        lipStateBadge: document.getElementById('lipStateBadge'),
+        lipMotionText: document.getElementById('lipMotionText'),
+        meterFill: document.getElementById('meterFill'),
+        meterThresh: document.getElementById('meterThresh'),
+        lipThresh: document.getElementById('lipThresh'),
+        valLipThresh: document.getElementById('valLipThresh'),
+        chkAutoDecode: document.getElementById('chkAutoDecode'),
+        chkAlwaysCapture: document.getElementById('chkAlwaysCapture'),
+        chkMirror: document.getElementById('chkMirror'),
+        chkShowHud: document.getElementById('chkShowHud'),
+        zoomSlider: document.getElementById('zoomSlider'),
+        valZoom: document.getElementById('valZoom'),
+        smoothSlider: document.getElementById('smoothSlider'),
+        valSmooth: document.getElementById('valSmooth'),
 
-  // ================= SINKRONISASI DATA (ONLINE / DEMO LOKAL) =================
-  function isOnlineMode() {
-    return Boolean(settings.gasUrl && settings.gasUrl.startsWith("http"));
-  }
+        langSelect: document.getElementById('langSelect'),
+        contextInput: document.getElementById('contextInput'),
+        btnDecodeLips: document.getElementById('btnDecodeLips'),
+        btnTogglePreview: document.getElementById('btnTogglePreview'),
+        manualTextInput: document.getElementById('manualTextInput'),
+        aiDecodeLog: document.getElementById('aiDecodeLog'),
+        seqPreviewWrap: document.getElementById('seqPreviewWrap'),
+        seqPreviewImg: document.getElementById('seqPreviewImg'),
+      };
 
-  function loadLocalData() {
-    siswaList = JSON.parse(localStorage.getItem("absen_qr_siswa") || "null") || [...SAMPLE_SISWA];
-    const allAbsen = JSON.parse(localStorage.getItem("absen_qr_log") || "[]");
-    const today = getTodayISO();
-    absensiHariIni = allAbsen.filter(r => r.tanggal === today);
-  }
-
-  function saveLocalData() {
-    localStorage.setItem("absen_qr_siswa", JSON.stringify(siswaList));
-    const allAbsen = JSON.parse(localStorage.getItem("absen_qr_log") || "[]");
-    const today = getTodayISO();
-    const otherDays = allAbsen.filter(r => r.tanggal !== today);
-    localStorage.setItem("absen_qr_log", JSON.stringify([...otherDays, ...absensiHariIni]));
-  }
-
-  async function syncData() {
-    const badge = document.getElementById("mode-badge");
-    if (!isOnlineMode()) {
-      loadLocalData();
-      badge.textContent = "Mode Demo Lokal";
-      badge.className = "mode-badge";
-      renderChecklist();
-      renderQRCards();
-      return;
-    }
-
-    badge.textContent = "Menghubungkan...";
-    try {
-      const url = `${settings.gasUrl}?action=getData&pin=${encodeURIComponent(settings.pin || "")}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.status === "success") {
-        siswaList = data.siswa || [];
-        absensiHariIni = data.absensiHariIni || [];
-        badge.textContent = data.waConfigured ? "Online • Bot WA Aktif" : "Online • WA Simulasi";
-        badge.className = "mode-badge online";
-        document.getElementById("settings-status").textContent = "Tersambung ke Google Sheets (" + siswaList.length + " siswa dimuat).";
-      } else {
-        alert("Gagal memuat dari Google Sheets: " + (data.message || "Error"));
-        badge.textContent = "Koneksi Gagal";
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        el.httpsWarn.classList.add('show');
       }
-    } catch (err) {
-      alert("Tidak bisa menghubungi Google Apps Script. Cek kembali URL deployment dan pastikan akses disetel ke Anyone.");
-      badge.textContent = "Koneksi Error";
-    }
-    renderChecklist();
-    renderQRCards();
-  }
 
-  // ================= PEMINDAI QR KAMERA =================
-  async function startScanner() {
-    if (isScanning) return;
-    document.getElementById("btn-start-scan").style.display = "none";
-    document.getElementById("btn-stop-scan").style.display = "inline-block";
+      // ==========================================================
+      // HELPERS
+      // ==========================================================
+      function setStatus(text, type = '') {
+        el.statusText.textContent = text;
+        el.statusDot.className = 'status-dot' + (type ? ' ' + type : '');
+      }
 
-    html5QrCode = new Html5Qrcode("qr-reader");
-    try {
-      await html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
-        (decodedText) => {
-          if (scanCooldown) return;
-          scanCooldown = true;
-          catatAbsen(decodedText.trim());
-          setTimeout(() => { scanCooldown = false; }, 2600);
-        },
-        () => {}
-      );
-      isScanning = true;
-    } catch (err) {
-      alert("Kamera tidak dapat diakses. Pastikan izin kamera aktif dan halaman dibuka lewat tautan HTTPS (GitHub Pages).");
-      document.getElementById("btn-start-scan").style.display = "inline-block";
-      document.getElementById("btn-stop-scan").style.display = "none";
-    }
-  }
+      function formatTime(sec) {
+        if (!isFinite(sec) || sec < 0) return '00:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
 
-  async function stopScanner() {
-    if (html5QrCode && isScanning) {
-      try { await html5QrCode.stop(); } catch (e) {}
-      isScanning = false;
-    }
-    document.getElementById("btn-start-scan").style.display = "inline-block";
-    document.getElementById("btn-stop-scan").style.display = "none";
-  }
+      function roundRectPath(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
 
-  function submitManualId() {
-    const input = document.getElementById("manual-id-input");
-    const val = input.value.trim();
-    if (!val) return;
-    input.value = "";
-    catatAbsen(val);
-  }
+      function cleanApiKey(raw) {
+        return (raw || '').replace(/[\s"'`]/g, '').trim();
+      }
 
-  // ================= PROSES ABSEN & NOTIF WA =================
-  async function catatAbsen(idSiswa, statusManual = "", keterangan = "") {
-    if (isOnlineMode()) {
-      showScanAlert("warn", "Memproses absensi...", "Menyimpan ke Google Sheets dan mengirim WA ke orang tua...");
-      try {
-        const res = await fetch(settings.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
+      // ==========================================================
+      // 100% AUTO-DETECT GEMINI API KEY & MODEL VERIFICATION ENGINE
+      // ==========================================================
+      function scoreGeminiModel(modelId) {
+        const id = modelId.toLowerCase();
+        // Exclude non-vision / non-text-generation specialized models
+        const blocked = [
+          'embedding', 'aqa', 'imagen', 'veo', 'tts', 'audio', 'robotics',
+          'computer-use', 'deep-research', 'bisociative', 'learnlm', 'gemma'
+        ];
+        if (blocked.some((b) => id.includes(b))) return -1;
+        if (!id.includes('gemini')) return -1;
+
+        // Higher score = preferred for fast, accurate multimodal lip-reading
+        let score = 50;
+        if (id === 'gemini-2.5-flash') score = 1000;
+        else if (id.startsWith('gemini-2.5-flash') && !id.includes('lite')) score = 960;
+        else if (id === 'gemini-2.0-flash') score = 920;
+        else if (id.startsWith('gemini-2.0-flash') && !id.includes('lite')) score = 900;
+        else if (id.startsWith('gemini-3') && id.includes('flash')) score = 890;
+        else if (id.startsWith('gemini-2.5-flash-lite')) score = 860;
+        else if (id.startsWith('gemini-2.0-flash-lite')) score = 840;
+        else if (id.startsWith('gemini-1.5-flash')) score = 820;
+        else if (id.startsWith('gemini-2.5-pro')) score = 780;
+        else if (id.startsWith('gemini-3') && id.includes('pro')) score = 760;
+        else if (id.startsWith('gemini-1.5-pro')) score = 720;
+        else if (id.includes('flash')) score = 680;
+        else if (id.includes('pro')) score = 620;
+
+        // Prefer stable over experimental/preview slightly when tie
+        if (id.includes('exp') || id.includes('preview')) score -= 12;
+        if (id.includes('thinking')) score -= 25;
+        return score;
+      }
+
+      async function pingModel(apiBase, modelId, apiKey) {
+        const url = `${apiBase}/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: "absen",
-            pin: settings.pin || "",
-            id: idSiswa,
-            batasJam: settings.batasJam,
-            statusManual: statusManual,
-            keterangan: keterangan
+            contents: [{ parts: [{ text: 'Balas 1 kata: OK' }] }],
+            generationConfig: { maxOutputTokens: 8, temperature: 0 }
           })
         });
-        const data = await res.json();
-        if (data.status === "success") {
-          playBeep(true);
-          const rec = data.record;
-          const idx = absensiHariIni.findIndex(r => r.id.toUpperCase() === rec.id.toUpperCase());
-          if (idx >= 0) absensiHariIni[idx] = rec; else absensiHariIni.push(rec);
-
-          const tipe = rec.status === "Terlambat" ? "warn" : "ok";
-          showScanAlert(
-            tipe,
-            `${rec.nama} — ${rec.status.toUpperCase()} (${rec.waktu})`,
-            `Kode Bukti: ${rec.kodeBukti} • Status Notif: ${rec.statusWA}`,
-            data.waPreview
-          );
-          renderChecklist();
-        } else if (data.status === "duplicate") {
-          playBeep(false);
-          showScanAlert("warn", "Sudah Absen Hari Ini", data.message);
-        } else {
-          playBeep(false);
-          showScanAlert("err", "Gagal Mencatat", data.message || "Siswa tidak ditemukan.");
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.candidates && data.candidates.length > 0) {
+          return { ok: true };
         }
-      } catch (err) {
-        playBeep(false);
-        showScanAlert("err", "Koneksi Gagal", "Gagal terhubung ke Google Apps Script.");
+        const msg = (data.error && data.error.message) || (`HTTP ${res.status}`);
+        return { ok: false, status: res.status, message: msg };
       }
-      return;
-    }
 
-    // MODE DEMO LOKAL
-    const siswa = siswaList.find(s => s.id.toUpperCase() === idSiswa.toUpperCase());
-    if (!siswa) {
-      playBeep(false);
-      showScanAlert("err", "Barcode Tidak Dikenal", `ID "${idSiswa}" belum ada di daftar siswa.`);
-      return;
-    }
+      async function autoDetectAndVerifyApiKey(silent = false) {
+        const key = cleanApiKey(el.apiKeyInput.value);
+        el.apiKeyInput.value = key;
 
-    const today = getTodayISO();
-    const waktu = getTimeNow();
-    const existingIdx = absensiHariIni.findIndex(r => r.id.toUpperCase() === siswa.id.toUpperCase());
+        if (!key) {
+          state.apiVerified = false;
+          el.apiBadge.textContent = 'KEY KOSONG';
+          el.apiBadge.className = 'badge err';
+          el.apiDiagLog.textContent = 'Masukkan Gemini API Key dari Google AI Studio terlebih dahulu.';
+          return false;
+        }
 
-    if (existingIdx >= 0 && !statusManual) {
-      playBeep(false);
-      showScanAlert("warn", "Sudah Absen Hari Ini", `${siswa.nama} sudah tercatat ${absensiHariIni[existingIdx].status} pada ${absensiHariIni[existingIdx].waktu}.`);
-      return;
-    }
+        localStorage.setItem('lmrs_gemini_key', key);
+        el.btnVerifyKey.disabled = true;
+        el.apiBadge.textContent = 'MEMINDAI...';
+        el.apiBadge.className = 'badge speaking';
+        el.apiDiagLog.textContent = '1/2 Memindai daftar model yang diizinkan oleh API Key Anda...';
 
-    const jamMenit = waktu.substring(0, 5);
-    const statusFinal = statusManual || (jamMenit > settings.batasJam ? "Terlambat" : "Hadir");
-    const kodeBukti = `ABS-${today.replace(/-/g, "")}-${String(absensiHariIni.length + 1).padStart(3, "0")}`;
+        const bases = [
+          'https://generativelanguage.googleapis.com/v1beta',
+          'https://generativelanguage.googleapis.com/v1'
+        ];
 
-    const rec = {
-      kodeBukti,
-      tanggal: today,
-      waktu,
-      id: siswa.id,
-      nama: siswa.nama,
-      kelas: siswa.kelas,
-      status: statusFinal,
-      keterangan: keterangan || (statusFinal === "Terlambat" ? `Lewat ${settings.batasJam}` : "Scan QR"),
-      statusWA: "Simulasi Lokal"
-    };
+        let foundBase = '';
+        let rankedModels = [];
+        let lastListErr = '';
 
-    if (existingIdx >= 0) absensiHariIni[existingIdx] = rec;
-    else absensiHariIni.push(rec);
-    saveLocalData();
+        for (const base of bases) {
+          try {
+            const listUrl = `${base}/models?pageSize=100&key=${encodeURIComponent(key)}`;
+            const res = await fetch(listUrl);
+            const data = await res.json().catch(() => ({}));
 
-    const waPreview =
-      `[ABSENSI OTOMATIS - KELAS ${siswa.kelas || "-"}]\n\n` +
-      `Yth. ${siswa.namaOrtu || "Orang Tua/Wali"} (${siswa.waOrtu || "-"}),\n` +
-      `Ananda ${siswa.nama} tercatat ${statusFinal.toUpperCase()}.\n` +
-      `• Tanggal: ${today}\n• Waktu: ${waktu} WIB\n• Kode Bukti: ${kodeBukti}\n` +
-      `(Pratinjau pesan otomatis — sambungkan Google Apps Script + WA Gateway untuk kirim nyata)`;
+            if (!res.ok) {
+              lastListErr = (data.error && data.error.message) || `HTTP ${res.status}`;
+              continue;
+            }
 
-    playBeep(true);
-    showScanAlert(
-      statusFinal === "Terlambat" ? "warn" : "ok",
-      `${siswa.nama} — ${statusFinal.toUpperCase()} (${waktu})`,
-      `Kode Bukti: ${kodeBukti} • Mode Demo Lokal`,
-      waPreview
-    );
-    renderChecklist();
-  }
+            const models = Array.isArray(data.models) ? data.models : [];
+            const candidates = models
+              .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map((m) => (m.name || '').replace(/^models\//, ''))
+              .map((id) => ({ id, score: scoreGeminiModel(id) }))
+              .filter((x) => x.score > 0)
+              .sort((a, b) => b.score - a.score);
 
-  function showScanAlert(type, title, desc, waText = "") {
-    const box = document.getElementById("scan-alert");
-    box.style.display = "block";
-    box.className = "scan-alert" + (type === "warn" ? " warn" : type === "err" ? " err" : "");
-    document.getElementById("scan-alert-title").textContent = title;
-    document.getElementById("scan-alert-desc").textContent = desc;
-    const waBox = document.getElementById("wa-preview-box");
-    if (waText) {
-      waBox.style.display = "block";
-      waBox.textContent = waText;
-    } else {
-      waBox.style.display = "none";
-    }
-  }
+            if (candidates.length > 0) {
+              foundBase = base;
+              rankedModels = candidates.map((c) => c.id);
+              break;
+            }
+          } catch (err) {
+            lastListErr = err.message || 'Gagal koneksi jaringan';
+          }
+        }
 
-  // ================= CHECKLIST HARIAN =================
-  function renderChecklist() {
-    const query = (document.getElementById("search-siswa").value || "").toLowerCase();
-    const container = document.getElementById("checklist-container");
+        // Fallback probe list if /models listing is blocked by custom proxy/key policy
+        if (rankedModels.length === 0) {
+          foundBase = 'https://generativelanguage.googleapis.com/v1beta';
+          rankedModels = [
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.0-flash',
+            'gemini-2.0-flash-lite',
+            'gemini-1.5-flash',
+            'gemini-2.5-pro'
+          ];
+        }
 
-    let cHadir = 0, cTelat = 0, cIzin = 0, cBelum = 0;
-    const rowsHtml = [];
+        // Populate dropdown immediately
+        el.modelSelect.innerHTML = '';
+        for (const mId of rankedModels) {
+          const opt = document.createElement('option');
+          opt.value = mId;
+          opt.textContent = mId;
+          el.modelSelect.appendChild(opt);
+        }
+        el.modelCountLabel.textContent = `${rankedModels.length} model`;
 
-    siswaList.forEach((s, idx) => {
-      const rec = absensiHariIni.find(a => a.id.toUpperCase() === s.id.toUpperCase());
-      const st = rec ? rec.status : "Belum Absen";
+        // Step 2: Live test top candidates until 100% confirmed responding!
+        el.apiDiagLog.textContent = `2/2 Ditemukan ${rankedModels.length} kandidat. Mengetes model aktif secara langsung...`;
 
-      if (st === "Hadir") cHadir++;
-      else if (st === "Terlambat") cTelat++;
-      else if (st === "Sakit" || st === "Izin") cIzin++;
-      else cBelum++;
+        let verifiedModel = '';
+        let testErrors = [];
+        const maxProbe = Math.min(rankedModels.length, 6);
 
-      if (query && !s.nama.toLowerCase().includes(query) && !s.id.toLowerCase().includes(query)) return;
+        for (let i = 0; i < maxProbe; i++) {
+          const mId = rankedModels[i];
+          el.apiDiagLog.textContent = `2/2 Menguji koneksi langsung ke ${mId} (${i + 1}/${maxProbe})...`;
+          try {
+            const ping = await pingModel(foundBase, mId, key);
+            if (ping.ok) {
+              verifiedModel = mId;
+              break;
+            } else {
+              testErrors.push(`${mId}: ${ping.message}`);
+              // If key itself is invalid (API_KEY_INVALID), stop immediately
+              if ((ping.message || '').toLowerCase().includes('api key not valid')) {
+                break;
+              }
+            }
+          } catch (err) {
+            testErrors.push(`${mId}: ${err.message}`);
+          }
+        }
 
-      const badgeClass = st === "Hadir" ? "b-hadir"
-        : st === "Terlambat" ? "b-terlambat"
-        : st === "Alpa" ? "b-alpa"
-        : (st === "Sakit" || st === "Izin") ? "b-lain" : "b-belum";
+        el.btnVerifyKey.disabled = false;
 
-      rowsHtml.push(`
-        <div class="student-item">
-          <div>
-            <div class="st-name">${escapeHtml(s.nama)} <span style="font-weight:400;color:var(--muted);font-size:0.8rem;">(${escapeHtml(s.id)})</span></div>
-            <div class="st-meta">
-              <span class="badge ${badgeClass}">${escapeHtml(st)}</span>
-              ${rec ? `<span>${escapeHtml(rec.waktu)}</span> <span class="badge b-wa">${escapeHtml(rec.statusWA)}</span>` : `<span>Ortu: ${escapeHtml(s.namaOrtu)} (${escapeHtml(s.waOrtu)})</span>`}
-            </div>
-          </div>
-          <div style="display:flex; gap:4px; flex-wrap:wrap;">
-            <button class="btn-secondary btn-sm" onclick="absenByIndex(${idx}, 'Hadir', 'Manual Wali Kelas')">Hadir</button>
-            <button class="btn-secondary btn-sm" onclick="absenByIndex(${idx}, 'Sakit', 'Keterangan Sakit')">Sakit</button>
-            <button class="btn-secondary btn-sm" onclick="absenByIndex(${idx}, 'Izin', 'Keterangan Izin')">Izin</button>
-            <button class="btn-danger btn-sm" onclick="absenByIndex(${idx}, 'Alpa', 'Tanpa Keterangan')">Alpa</button>
-          </div>
-        </div>
-      `);
-    });
+        if (verifiedModel) {
+          state.apiBase = foundBase;
+          state.detectedModels = rankedModels;
+          state.activeModel = verifiedModel;
+          state.apiVerified = true;
 
-    document.getElementById("st-hadir").textContent = cHadir;
-    document.getElementById("st-terlambat").textContent = cTelat;
-    document.getElementById("st-izin").textContent = cIzin;
-    document.getElementById("st-belum").textContent = cBelum;
+          // Move verified model to selected option
+          el.modelSelect.value = verifiedModel;
+          el.activeModelLabel.textContent = `Model: ${verifiedModel}`;
+          el.apiBadge.textContent = 'TERHUBUNG ✓';
+          el.apiBadge.className = 'badge ok';
+          localStorage.setItem('lmrs_gemini_model', verifiedModel);
 
-    container.innerHTML = rowsHtml.length
-      ? rowsHtml.join("")
-      : `<p class="hint" style="text-align:center; padding:16px;">Belum ada data siswa.</p>`;
-  }
+          el.apiDiagLog.textContent = `Berhasil 100%! Model aktif terpilih otomatis: ${verifiedModel} (dari ${rankedModels.length} model tersedia). Auto-fallback siap melindungi jika kuota model penuh.`;
+          return true;
+        } else {
+          state.apiVerified = false;
+          el.apiBadge.textContent = 'GAGAL VERIFIKASI';
+          el.apiBadge.className = 'badge err';
+          el.activeModelLabel.textContent = 'Model: Gagal';
+          const reason = testErrors[0] || lastListErr || 'Tidak ada model yang merespons.';
+          el.apiDiagLog.textContent = `Gagal terhubung ke Gemini API.\nPenyebab: ${reason}\nPastikan API Key dari Google AI Studio masih aktif, tidak ada pembatasan domain, dan perangkat terhubung internet.`;
+          return false;
+        }
+      }
 
-  function absenByIndex(idx, statusManual, ket) {
-    const s = siswaList[idx];
-    if (!s) return;
-    catatAbsen(s.id, statusManual, ket);
-  }
-
-  function exportCSV() {
-    const header = ["Tanggal", "Kode_Bukti", "ID_Siswa", "Nama_Siswa", "Kelas", "Status", "Waktu", "Status_WA"];
-    const today = getTodayISO();
-    const lines = [header.join(",")];
-    siswaList.forEach(s => {
-      const rec = absensiHariIni.find(a => a.id.toUpperCase() === s.id.toUpperCase());
-      const row = [
-        today,
-        rec ? rec.kodeBukti : "-",
-        s.id,
-        `"${s.nama.replace(/"/g, '""')}"`,
-        s.kelas,
-        rec ? rec.status : "Belum Absen",
-        rec ? rec.waktu : "-",
-        rec ? `"${rec.statusWA}"` : "-"
-      ];
-      lines.push(row.join(","));
-    });
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `rekap-absensi-${today}.csv`;
-    a.click();
-  }
-
-  // ================= GENERATOR KARTU QR SISWA =================
-  function renderQRCards() {
-    const grid = document.getElementById("qr-cards-grid");
-    document.getElementById("qr-count").textContent = siswaList.length;
-    grid.innerHTML = "";
-
-    siswaList.forEach((s, idx) => {
-      const card = document.createElement("div");
-      card.className = "qr-card";
-      card.innerHTML = `
-        <div class="qr-school">${escapeHtml(settings.namaKelas)}</div>
-        <div class="qr-box" id="qr-canvas-${idx}"></div>
-        <div class="qr-name">${escapeHtml(s.nama)}</div>
-        <div class="qr-id">${escapeHtml(s.id)} • ${escapeHtml(s.kelas)}</div>
-        <div class="no-print" style="display:flex; gap:6px; justify-content:center; margin-top:8px;">
-          <button class="btn-primary btn-sm" onclick="downloadKartuPNG(${idx})">Unduh PNG</button>
-          <button class="btn-danger btn-sm" onclick="hapusSiswaByIndex(${idx})">Hapus</button>
-        </div>
-      `;
-      grid.appendChild(card);
-
-      new QRCode(document.getElementById(`qr-canvas-${idx}`), {
-        text: s.id,
-        width: 148,
-        height: 148,
-        correctLevel: QRCode.CorrectLevel.M
+      el.btnVerifyKey.addEventListener('click', () => autoDetectAndVerifyApiKey(false));
+      el.apiKeyInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') autoDetectAndVerifyApiKey(false);
       });
-    });
-  }
+      el.modelSelect.addEventListener('change', () => {
+        state.activeModel = el.modelSelect.value;
+        el.activeModelLabel.textContent = `Model: ${state.activeModel || '-'}`;
+        localStorage.setItem('lmrs_gemini_model', state.activeModel);
+      });
 
-  function downloadKartuPNG(idx) {
-    const s = siswaList[idx];
-    if (!s) return;
-    const qrBox = document.getElementById(`qr-canvas-${idx}`);
-    const qrCanvas = qrBox.querySelector("canvas");
-    const qrImg = qrBox.querySelector("img");
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 360;
-    canvas.height = 460;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#0f766e";
-    ctx.fillRect(0, 0, canvas.width, 64);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 18px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText((settings.namaKelas || "ABSENSI QR").substring(0, 28), 180, 38);
-
-    const drawRest = (imgSource) => {
-      ctx.drawImage(imgSource, 70, 92, 220, 220);
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText(s.nama.substring(0, 26), 180, 355);
-      ctx.fillStyle = "#475569";
-      ctx.font = "16px monospace";
-      ctx.fillText(`${s.id} | ${s.kelas}`, 180, 385);
-      ctx.fillStyle = "#0f766e";
-      ctx.font = "13px sans-serif";
-      ctx.fillText("Tunjukkan QR ini untuk Absensi", 180, 425);
-
-      const link = document.createElement("a");
-      link.download = `QR-${s.id}-${s.nama.replace(/\s+/g, "_")}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-    };
-
-    if (qrCanvas) {
-      drawRest(qrCanvas);
-    } else if (qrImg) {
-      drawRest(qrImg);
-    }
-  }
-
-  async function tambahSiswaBaru() {
-    const id = document.getElementById("in-id").value.trim();
-    const nama = document.getElementById("in-nama").value.trim();
-    const kelas = document.getElementById("in-kelas").value.trim();
-    const namaOrtu = document.getElementById("in-ortu").value.trim();
-    const waOrtu = document.getElementById("in-wa").value.replace(/[^0-9]/g, "");
-
-    if (!id || !nama) {
-      alert("ID Siswa dan Nama Lengkap wajib diisi.");
-      return;
-    }
-
-    const btn = document.getElementById("btn-add-siswa");
-    btn.disabled = true;
-    btn.textContent = "Menyimpan...";
-
-    try {
-      if (isOnlineMode()) {
-        const res = await fetch(settings.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "tambahSiswa", pin: settings.pin || "", id, nama, kelas, namaOrtu, waOrtu })
-        });
-        const data = await res.json();
-        if (data.status !== "success") {
-          alert(data.message || "Gagal menambah siswa.");
-          return;
-        }
-        siswaList.push(data.siswa);
-      } else {
-        if (siswaList.some(s => s.id.toUpperCase() === id.toUpperCase())) {
-          alert("ID Siswa sudah ada.");
-          return;
-        }
-        siswaList.push({ id, nama, kelas, namaOrtu, waOrtu });
-        saveLocalData();
+      // Auto-restore saved API key & verify automatically on startup
+      const savedKey = localStorage.getItem('lmrs_gemini_key') || localStorage.getItem('pmhs_gemini_key') || '';
+      if (savedKey) {
+        el.apiKeyInput.value = savedKey;
+        setTimeout(() => autoDetectAndVerifyApiKey(true), 350);
       }
 
-      ["in-id", "in-nama", "in-ortu", "in-wa"].forEach(el => document.getElementById(el).value = "");
-      renderQRCards();
-      renderChecklist();
-    } catch (err) {
-      alert("Gagal menyimpan siswa. Cek koneksi internet.");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "+ Simpan & Buat QR";
-    }
-  }
-
-  async function imporBanyakSiswa() {
-    const raw = document.getElementById("batch-input").value.trim();
-    if (!raw) {
-      alert("Tempel dulu daftar siswa di kotak teks.");
-      return;
-    }
-
-    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const parsed = [];
-    lines.forEach(line => {
-      const parts = line.split(/[,\t;]/).map(p => p.trim());
-      if (parts.length >= 2 && parts[0] && parts[1]) {
-        parsed.push({
-          id: parts[0],
-          nama: parts[1],
-          kelas: parts[2] || "",
-          namaOrtu: parts[3] || "",
-          waOrtu: (parts[4] || "").replace(/[^0-9]/g, "")
-        });
-      }
-    });
-
-    if (!parsed.length) {
-      alert("Format baris tidak dikenali. Gunakan: ID, Nama, Kelas, Nama Ortu, No WA");
-      return;
-    }
-
-    const btn = document.getElementById("btn-batch-add");
-    btn.disabled = true;
-    btn.textContent = "Mengimpor...";
-
-    try {
-      if (isOnlineMode()) {
-        const res = await fetch(settings.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "tambahSiswaBatch", pin: settings.pin || "", daftar: parsed })
-        });
-        const data = await res.json();
-        if (data.status === "success") {
-          (data.added || []).forEach(s => siswaList.push(s));
-          alert(data.message);
-        } else {
-          alert(data.message || "Gagal mengimpor.");
-          return;
+      // ==========================================================
+      // VISUAL MOUTH TRACKER (ZERO-MEAN RGB PATCH MATCHING)
+      // ==========================================================
+      function extractZeroMeanPatch(imgData, cx, cy) {
+        const data = imgData.data;
+        const out = new Float32Array(PATCH_SIZE * PATCH_SIZE * 3);
+        let sumR = 0, sumG = 0, sumB = 0;
+        const n = PATCH_SIZE * PATCH_SIZE;
+        let idx = 0;
+        for (let dy = -PATCH_R; dy <= PATCH_R; dy++) {
+          const py = Math.max(0, Math.min(TH - 1, Math.round(cy + dy)));
+          for (let dx = -PATCH_R; dx <= PATCH_R; dx++) {
+            const px = Math.max(0, Math.min(TW - 1, Math.round(cx + dx)));
+            const p = (py * TW + px) * 4;
+            const r = data[p], g = data[p + 1], b = data[p + 2];
+            out[idx++] = r;
+            out[idx++] = g;
+            out[idx++] = b;
+            sumR += r; sumG += g; sumB += b;
+          }
         }
-      } else {
+        const mR = sumR / n, mG = sumG / n, mB = sumB / n;
+        for (let i = 0; i < out.length; i += 3) {
+          out[i] -= mR;
+          out[i + 1] -= mG;
+          out[i + 2] -= mB;
+        }
+        return out;
+      }
+
+      function computePatchZSAD(data, tpl, cx, cy, step = 1) {
+        let sumR = 0, sumG = 0, sumB = 0;
         let count = 0;
-        parsed.forEach(item => {
-          if (!siswaList.some(s => s.id.toUpperCase() === item.id.toUpperCase())) {
-            siswaList.push(item);
+        for (let dy = -PATCH_R; dy <= PATCH_R; dy += step) {
+          const py = cy + dy;
+          const rowOff = py * TW;
+          for (let dx = -PATCH_R; dx <= PATCH_R; dx += step) {
+            const p = (rowOff + (cx + dx)) * 4;
+            sumR += data[p];
+            sumG += data[p + 1];
+            sumB += data[p + 2];
             count++;
           }
-        });
-        saveLocalData();
-        alert(count + " siswa berhasil diimpor ke Mode Demo Lokal.");
+        }
+        const mR = sumR / count;
+        const mG = sumG / count;
+        const mB = sumB / count;
+
+        let sad = 0;
+        for (let dy = -PATCH_R; dy <= PATCH_R; dy += step) {
+          const py = cy + dy;
+          const rowOff = py * TW;
+          const tRow = (dy + PATCH_R) * PATCH_SIZE;
+          for (let dx = -PATCH_R; dx <= PATCH_R; dx += step) {
+            const p = (rowOff + (cx + dx)) * 4;
+            const ti = (tRow + (dx + PATCH_R)) * 3;
+            sad += Math.abs((data[p] - mR) - tpl[ti])
+                 + Math.abs((data[p + 1] - mG) - tpl[ti + 1])
+                 + Math.abs((data[p + 2] - mB) - tpl[ti + 2]);
+          }
+        }
+        return sad / (count * 3);
       }
 
-      document.getElementById("batch-input").value = "";
-      renderQRCards();
-      renderChecklist();
-    } catch (err) {
-      alert("Gagal mengimpor data. Cek koneksi internet.");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Impor Semua Baris";
-    }
-  }
+      function lockMouthAtCanvas(canvasX, canvasY) {
+        if (!state.hasSource) return;
+        renderVideoToBuffers();
+        const imgData = trackCtx.getImageData(0, 0, TW, TH);
+        const tx = Math.max(PATCH_R + 2, Math.min(TW - PATCH_R - 3, Math.round(canvasX * (TW / W))));
+        const ty = Math.max(PATCH_R + 2, Math.min(TH - PATCH_R - 3, Math.round(canvasY * (TH / H))));
 
-  async function hapusSiswaByIndex(idx) {
-    const s = siswaList[idx];
-    if (!s) return;
-    if (!confirm(`Hapus siswa ${s.nama} (${s.id}) dari daftar?`)) return;
-    try {
-      if (isOnlineMode()) {
-        const res = await fetch(settings.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "hapusSiswa", pin: settings.pin || "", id: s.id })
-        });
-        const data = await res.json();
-        if (data.status !== "success") {
-          alert(data.message || "Gagal menghapus siswa.");
-          return;
+        state.template = extractZeroMeanPatch(imgData, tx, ty);
+        state.tx = tx;
+        state.ty = ty;
+        state.smoothX = tx;
+        state.smoothY = ty;
+        state.vx = 0;
+        state.vy = 0;
+        state.confidence = 1.0;
+        state.locked = true;
+        state.prevMouthLuma = null;
+        state.lipFrames = [];
+
+        el.tapHint.classList.add('hidden');
+        setStatus('MULUT TERKUNCI', 'active');
+      }
+
+      // ==========================================================
+      // SILENT LIP KINEMATICS & FRAME SEQUENCE CAPTURE
+      // ==========================================================
+      function analyzeLipKinematics(imgData, cx, cy, now) {
+        const data = imgData.data;
+        const hw = Math.floor(ROI_W / 2);
+        const hh = Math.floor(ROI_H / 2);
+        const x0 = Math.max(0, Math.min(TW - ROI_W, Math.round(cx - hw)));
+        const y0 = Math.max(0, Math.min(TH - ROI_H, Math.round(cy - hh)));
+
+        const curLuma = new Float32Array(ROI_W * ROI_H);
+        let sumLuma = 0;
+        let idx = 0;
+
+        for (let dy = 0; dy < ROI_H; dy++) {
+          const rowOff = (y0 + dy) * TW;
+          for (let dx = 0; dx < ROI_W; dx++) {
+            const p = (rowOff + (x0 + dx)) * 4;
+            const yVal = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+            curLuma[idx++] = yVal;
+            sumLuma += yVal;
+          }
+        }
+
+        const meanLuma = sumLuma / curLuma.length;
+
+        // 1. Dark inner-mouth opening ratio (center strip vs surrounding skin)
+        let darkCount = 0;
+        let centerCount = 0;
+        const darkCut = meanLuma * 0.62;
+        for (let dy = Math.floor(ROI_H * 0.28); dy < Math.floor(ROI_H * 0.72); dy++) {
+          for (let dx = Math.floor(ROI_W * 0.22); dx < Math.floor(ROI_W * 0.78); dx++) {
+            const v = curLuma[dy * ROI_W + dx];
+            if (v < darkCut) darkCount++;
+            centerCount++;
+          }
+        }
+        const aperture = Math.min(100, Math.round((darkCount / Math.max(1, centerCount)) * 180));
+
+        // 2. Frame-to-frame Lip Motion Flux (normalized by mean brightness)
+        let flux = 0;
+        if (state.prevMouthLuma && state.prevMouthLuma.length === curLuma.length) {
+          let diffSum = 0;
+          for (let i = 0; i < curLuma.length; i++) {
+            diffSum += Math.abs(curLuma[i] - state.prevMouthLuma[i]);
+          }
+          const avgDiff = diffSum / curLuma.length;
+          // Dampen if tracker jumped rapidly (head shake)
+          const headSpeed = Math.hypot(state.vx, state.vy);
+          const headPenalty = headSpeed > 4 ? Math.max(0.25, 1 - (headSpeed - 4) * 0.1) : 1;
+          flux = Math.min(100, Math.round(avgDiff * 4.2 * headPenalty));
+        }
+        state.prevMouthLuma = curLuma;
+
+        state.lipFlux = Math.round(state.lipFlux * 0.45 + flux * 0.55);
+        state.lipAperture = Math.round(state.lipAperture * 0.5 + aperture * 0.5);
+        state.speechScore = Math.min(100, Math.round(state.lipFlux * 0.72 + state.lipAperture * 0.28));
+
+        state.fluxHistory.push(state.speechScore);
+        if (state.fluxHistory.length > 70) state.fluxHistory.shift();
+        state.apertureHistory.push(state.lipAperture);
+        if (state.apertureHistory.length > 70) state.apertureHistory.shift();
+
+        const thresh = Number(el.lipThresh.value);
+        if (state.speechScore >= thresh) {
+          state.isSpeaking = true;
+          state.lastSpeechMs = now;
+          state.autoDecodedThisPause = false;
+        } else if (now - state.lastSpeechMs > 550) {
+          state.isSpeaking = false;
+          // Auto-decode when speaker pauses after capturing enough frames
+          if (el.chkAutoDecode.checked && !state.autoDecodedThisPause && state.lipFrames.length >= 6 && !state.isDecoding && state.apiVerified) {
+            state.autoDecodedThisPause = true;
+            decodeLipSequenceWithAI();
+          }
+        }
+
+        // Capture sequential zoomed mouth frame into rolling buffer
+        const shouldCap = el.chkAlwaysCapture.checked || state.isSpeaking;
+        if (shouldCap && (now - state.lastCaptureMs >= CAPTURE_INTERVAL_MS)) {
+          captureMouthKeyframe(now);
+          state.lastCaptureMs = now;
+        }
+
+        // Update meter UI
+        el.meterFill.style.width = state.speechScore + '%';
+        el.lipMotionText.textContent = `${state.speechScore}% • Buffer: ${state.lipFrames.length}/${MAX_LIP_FRAMES} frame`;
+        el.lipStateBadge.textContent = state.isSpeaking ? 'BERBICARA' : 'DIAM';
+        el.lipStateBadge.className = 'badge' + (state.isSpeaking ? ' speaking' : '');
+      }
+
+      function captureMouthKeyframe(now) {
+        const snap = document.createElement('canvas');
+        snap.width = 192;
+        snap.height = 144;
+        const sCtx = snap.getContext('2d');
+
+        const px = state.smoothX * (W / TW);
+        const py = state.smoothY * (H / TH);
+        const zoom = Math.max(2.6, Math.min(4.8, Number(el.zoomSlider.value)));
+        const cropW = 240 / (zoom / 2.2);
+        const cropH = cropW * (snap.height / snap.width);
+        const srcX = Math.max(0, Math.min(W - cropW, px - cropW / 2));
+        const srcY = Math.max(0, Math.min(H - cropH, py - cropH / 2));
+
+        sCtx.drawImage(frameCanvas, srcX, srcY, cropW, cropH, 0, 0, snap.width, snap.height);
+
+        const ts = (state.mode === 'upload' && isFinite(video.currentTime))
+          ? video.currentTime
+          : (now / 1000);
+
+        state.lipFrames.push({ canvas: snap, ts, score: state.speechScore });
+        if (state.lipFrames.length > MAX_LIP_FRAMES) {
+          state.lipFrames.shift();
         }
       }
-      siswaList.splice(idx, 1);
-      if (!isOnlineMode()) saveLocalData();
-      renderQRCards();
-      renderChecklist();
-    } catch (err) {
-      alert("Gagal menghapus siswa. Cek koneksi internet.");
-    }
-  }
 
-  // ================= PENGATURAN =================
-  function applySettingsToUI() {
-    document.getElementById("hdr-title").textContent = settings.namaKelas || "Absensi QR Otomatis";
-    document.getElementById("lbl-batas").textContent = settings.batasJam || "07:00";
-    document.getElementById("set-gas-url").value = settings.gasUrl || "";
-    document.getElementById("set-pin").value = settings.pin || "";
-    document.getElementById("set-kelas").value = settings.namaKelas || "";
-    document.getElementById("set-batas").value = settings.batasJam || "07:00";
-    document.getElementById("hdr-date").textContent = new Date().toLocaleDateString("id-ID", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric"
-    });
-  }
+      function stepTracker(now) {
+        if (!state.locked || !state.template) return;
+        if (state.mode === 'upload' && video.paused) return;
 
-  function saveSettings() {
-    settings.gasUrl = document.getElementById("set-gas-url").value.trim();
-    settings.pin = document.getElementById("set-pin").value.trim();
-    settings.namaKelas = document.getElementById("set-kelas").value.trim() || "Absensi QR Otomatis";
-    settings.batasJam = document.getElementById("set-batas").value || "07:00";
-    localStorage.setItem("absen_qr_settings", JSON.stringify(settings));
-    applySettingsToUI();
-    document.getElementById("settings-status").textContent = "Pengaturan disimpan. Menyinkronkan data...";
-    syncData();
-  }
+        const imgData = trackCtx.getImageData(0, 0, TW, TH);
+        const data = imgData.data;
 
-  function resetDemoData() {
-    if (!confirm("Reset seluruh data demo lokal ke contoh awal?")) return;
-    localStorage.removeItem("absen_qr_siswa");
-    localStorage.removeItem("absen_qr_log");
-    syncData();
-    alert("Data demo berhasil direset.");
-  }
+        const minX = PATCH_R + 1;
+        const maxX = TW - PATCH_R - 2;
+        const minY = PATCH_R + 1;
+        const maxY = TH - PATCH_R - 2;
 
-  // ================= INISIALISASI =================
-  applySettingsToUI();
-  syncData();
-</script>
+        const predX = Math.max(minX, Math.min(maxX, Math.round(state.tx + state.vx * 0.35)));
+        const predY = Math.max(minY, Math.min(maxY, Math.round(state.ty + state.vy * 0.35)));
+
+        const sx0 = Math.max(minX, predX - SEARCH_R);
+        const sx1 = Math.min(maxX, predX + SEARCH_R);
+        const sy0 = Math.max(minY, predY - SEARCH_R);
+        const sy1 = Math.min(maxY, predY + SEARCH_R);
+
+        // Coarse search (step 2)
+        let bestX = predX, bestY = predY, bestErr = Infinity;
+        for (let y = sy0; y <= sy1; y += 2) {
+          for (let x = sx0; x <= sx1; x += 2) {
+            const err = computePatchZSAD(data, state.template, x, y, 2);
+            if (err < bestErr) {
+              bestErr = err;
+              bestX = x;
+              bestY = y;
+            }
+          }
+        }
+
+        // Fine search
+        let fineX = bestX, fineY = bestY, fineErr = Infinity;
+        for (let y = Math.max(minY, bestY - 2); y <= Math.min(maxY, bestY + 2); y++) {
+          for (let x = Math.max(minX, bestX - 2); x <= Math.min(maxX, bestX + 2); x++) {
+            const err = computePatchZSAD(data, state.template, x, y, 1);
+            if (err < fineErr) {
+              fineErr = err;
+              fineX = x;
+              fineY = y;
+            }
+          }
+        }
+
+        const conf = Math.max(0, Math.min(1, 1 - fineErr / 66));
+        state.confidence = conf;
+
+        if (conf > 0.36) {
+          state.vx = fineX - state.tx;
+          state.vy = fineY - state.ty;
+          state.tx = fineX;
+          state.ty = fineY;
+
+          // Gentle template adaptation so open/closed mouth stays tracked
+          if (conf > 0.68) {
+            const fresh = extractZeroMeanPatch(imgData, fineX, fineY);
+            const alpha = 0.08;
+            for (let i = 0; i < state.template.length; i++) {
+              state.template[i] = state.template[i] * (1 - alpha) + fresh[i] * alpha;
+            }
+          }
+
+          const smoothAlpha = 1 - Number(el.smoothSlider.value);
+          state.smoothX = state.smoothX * (1 - smoothAlpha) + state.tx * smoothAlpha;
+          state.smoothY = state.smoothY * (1 - smoothAlpha) + state.ty * smoothAlpha;
+
+          analyzeLipKinematics(imgData, state.smoothX, state.smoothY, now);
+
+          if (!state.isRecording) {
+            setStatus(state.isSpeaking ? 'MEMBACA BIBIR' : 'TRACKING MULUT', state.isSpeaking ? 'warn' : 'active');
+          }
+        } else {
+          if (!state.isRecording) setStatus('TAP MULUT LAGI', 'warn');
+        }
+      }
+
+      // ==========================================================
+      // BUILD CONTACT SHEET & CALL GEMINI VISION (WITH AUTO-FALLBACK)
+      // ==========================================================
+      function buildLipContactSheet() {
+        const frames = state.lipFrames;
+        const n = frames.length;
+        const cols = 4;
+        const rows = Math.max(1, Math.ceil(n / cols));
+        const cellW = 192;
+        const cellH = 144;
+        const headerH = 44;
+        const pad = 6;
+
+        sheetCanvas.width = cols * cellW + (cols + 1) * pad;
+        sheetCanvas.height = headerH + rows * cellH + (rows + 1) * pad;
+
+        sheetCtx.fillStyle = '#071318';
+        sheetCtx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+
+        const t0 = frames[0] ? frames[0].ts : 0;
+        const tEnd = frames[n - 1] ? frames[n - 1].ts : 0;
+        const dur = Math.max(0.2, tEnd - t0).toFixed(1);
+
+        sheetCtx.fillStyle = '#CCFBF1';
+        sheetCtx.font = '700 15px Inter, sans-serif';
+        sheetCtx.fillText(`URUTAN GERAK BIBIR (Kiri -> Kanan, Atas -> Bawah) • ${n} Frame • Durasi ~${dur} dtk`, 12, 27);
+
+        for (let i = 0; i < n; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const x = pad + c * (cellW + pad);
+          const y = headerH + pad + r * (cellH + pad);
+          sheetCtx.drawImage(frames[i].canvas, x, y, cellW, cellH);
+
+          // Frame index + relative timestamp badge
+          const dt = Math.max(0, frames[i].ts - t0).toFixed(1);
+          sheetCtx.fillStyle = 'rgba(7, 19, 24, 0.78)';
+          sheetCtx.fillRect(x + 4, y + 4, 68, 20);
+          sheetCtx.fillStyle = '#2DD4BF';
+          sheetCtx.font = '700 11px "JetBrains Mono", monospace';
+          sheetCtx.fillText(`#${i + 1} ${dt}s`, x + 8, y + 18);
+
+          // Border highlight on active motion frames
+          sheetCtx.strokeStyle = frames[i].score >= Number(el.lipThresh.value) ? '#F97316' : '#1E3F4C';
+          sheetCtx.lineWidth = 2;
+          sheetCtx.strokeRect(x, y, cellW, cellH);
+        }
+
+        return sheetCanvas.toDataURL('image/jpeg', 0.88);
+      }
+
+      async function decodeLipSequenceWithAI() {
+        if (state.isDecoding) return;
+
+        if (state.lipFrames.length < 3) {
+          el.aiDecodeLog.textContent = 'Frame bibir masih kurang (minimal 3 frame). Kunci mulut dulu lalu putar video / bicaralah di depan kamera.';
+          return;
+        }
+
+        const key = cleanApiKey(el.apiKeyInput.value);
+        if (!key) {
+          el.aiDecodeLog.textContent = 'Masukkan Gemini API Key di bagian atas lalu klik Deteksi Otomatis terlebih dahulu.';
+          return;
+        }
+
+        // Ensure API key has been auto-detected at least once
+        if (!state.apiVerified || state.detectedModels.length === 0) {
+          const ok = await autoDetectAndVerifyApiKey(true);
+          if (!ok) {
+            el.aiDecodeLog.textContent = 'Koneksi Gemini API belum berhasil. Cek pesan status di Panel 1.';
+            return;
+          }
+        }
+
+        const dataUrl = buildLipContactSheet();
+        const base64Jpeg = dataUrl.split(',')[1];
+        el.seqPreviewImg.src = dataUrl;
+
+        state.isDecoding = true;
+        el.btnDecodeLips.disabled = true;
+        el.aiDecodeLog.textContent = `Menganalisis ${state.lipFrames.length} urutan frame bibir dengan ${state.activeModel}...`;
+
+        const langMap = {
+          id: 'Bahasa Indonesia',
+          en: 'English',
+          auto: 'Bahasa Indonesia atau English (deteksi otomatis)'
+        };
+        const langText = langMap[el.langSelect.value] || 'Bahasa Indonesia';
+        const userCtx = el.contextInput.value.trim();
+
+        const prompt = [
+          'Kamu adalah pakar visual lip-reading (pembaca gerak bibir tanpa suara / viseme analysis).',
+          `Gambar ini adalah contact sheet urutan kronologis gerak mulut/bibir pembicara dari frame #1 sampai #${state.lipFrames.length} (dibaca kiri ke kanan, lalu atas ke bawah).`,
+          `Bahasa pembicara: ${langText}.`,
+          userCtx ? `Konteks/topik pembicaraan: ${userCtx}.` : 'Konteks: percakapan umum.',
+          '',
+          'Analisis perubahan bentuk bibir secara berurutan (bibir terkatup P/B/M, bulat O/U, melebar I/E, terbuka lebar A, gigi atas menyentuh bibir bawah F/V, ujung lidah T/D/L/N).',
+          'Format jawaban WAJIB persis 3 baris singkat:',
+          'Baris 1: HANYA kata/frasa yang paling mungkin diucapkan (tanpa tanda kutip atau awalan label). Jika mulut diam/buram/tidak cukup jelas untuk ditebak, tulis: [Gerak bibir belum jelas]',
+          'Baris 2: Keyakinan: (Rendah / Sedang / Tinggi) | Alternatif kemungkinan lain (maks 2 kandidat)',
+          'Baris 3: Analisis visem singkat (1 kalimat tentang pola bukaan bibir yang terlihat)'
+        ].join('\n');
+
+        // Build ordered model attempt list: selected activeModel first, then all other detected models
+        const attemptList = [
+          state.activeModel,
+          ...state.detectedModels.filter((m) => m !== state.activeModel)
+        ].filter(Boolean);
+
+        let successText = '';
+        let usedModel = '';
+        let lastErr = '';
+
+        for (const modelId of attemptList.slice(0, 5)) {
+          try {
+            const url = `${state.apiBase}/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(key)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
+                  ]
+                }],
+                generationConfig: { temperature: 0.25 }
+              })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              lastErr = `${modelId}: ${(data.error && data.error.message) || ('HTTP ' + res.status)}`;
+              el.aiDecodeLog.textContent = `Model ${modelId} gagal (${res.status}), otomatis beralih ke model cadangan...`;
+              continue;
+            }
+
+            const raw = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts)
+              ? data.candidates[0].content.parts.map((p) => p.text || '').join('').trim()
+              : '';
+
+            if (raw) {
+              successText = raw;
+              usedModel = modelId;
+              // Sync active model if fallback succeeded
+              if (state.activeModel !== modelId) {
+                state.activeModel = modelId;
+                el.modelSelect.value = modelId;
+                el.activeModelLabel.textContent = `Model: ${modelId}`;
+              }
+              break;
+            }
+          } catch (err) {
+            lastErr = `${modelId}: ${err.message}`;
+          }
+        }
+
+        state.isDecoding = false;
+        el.btnDecodeLips.disabled = false;
+
+        if (!successText) {
+          el.aiDecodeLog.textContent = `Gagal membaca gerak bibir dari semua model.\nError terakhir: ${lastErr}`;
+          return;
+        }
+
+        const lines = successText.split('\n').map((s) => s.trim()).filter(Boolean);
+        const spokenPhrase = (lines[0] || '').replace(/^["'“”]+|["'“”]+$/g, '');
+        const metaInfo = lines.slice(1).join('\n');
+
+        // Append or update decoded paper text
+        if (spokenPhrase && !spokenPhrase.includes('[Gerak bibir belum jelas]')) {
+          const prev = state.decodedFullText.trim();
+          state.decodedFullText = prev ? (prev + ' ' + spokenPhrase) : spokenPhrase;
+          state.decodedVisibleCount = Math.max(0, prev.length);
+          state.lastCharRevealMs = performance.now();
+          el.manualTextInput.value = state.decodedFullText;
+        }
+
+        el.aiDecodeLog.textContent = `Terbaca (${usedModel}): "${spokenPhrase}"${metaInfo ? '\n' + metaInfo : ''}`;
+      }
+
+      el.btnDecodeLips.addEventListener('click', decodeLipSequenceWithAI);
+      el.btnTogglePreview.addEventListener('click', () => {
+        if (state.lipFrames.length > 0) {
+          el.seqPreviewImg.src = buildLipContactSheet();
+        }
+        el.seqPreviewWrap.classList.toggle('show');
+      });
+
+      // ==========================================================
+      // VIDEO BUFFER RENDERER
+      // ==========================================================
+      function renderVideoToBuffers() {
+        if (!state.hasSource || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+          frameCtx.fillStyle = '#071318';
+          frameCtx.fillRect(0, 0, W, H);
+          return false;
+        }
+
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const targetRatio = W / H;
+        const srcRatio = vw / vh;
+
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (srcRatio > targetRatio) {
+          sw = vh * targetRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / targetRatio;
+          sy = (vh - sh) / 2;
+        }
+
+        frameCtx.save();
+        if (el.chkMirror.checked) {
+          frameCtx.translate(W, 0);
+          frameCtx.scale(-1, 1);
+        }
+        frameCtx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
+        frameCtx.restore();
+
+        trackCtx.drawImage(frameCanvas, 0, 0, TW, TH);
+        return true;
+      }
+
+      // ==========================================================
+      // 9:16 3-PANEL SILENT SPEECH HUD RENDERER
+      // ==========================================================
+      function drawMouthTargetBox(c, cx, cy, boxW, boxH, color = '#2DD4BF') {
+        c.save();
+        c.strokeStyle = color;
+        c.lineWidth = 2.6;
+        const x0 = cx - boxW / 2;
+        const y0 = cy - boxH / 2;
+        const x1 = cx + boxW / 2;
+        const y1 = cy + boxH / 2;
+        const len = 13;
+
+        // 4 sci-fi corner brackets around mouth
+        c.beginPath();
+        c.moveTo(x0, y0 + len); c.lineTo(x0, y0); c.lineTo(x0 + len, y0);
+        c.moveTo(x1 - len, y0); c.lineTo(x1, y0); c.lineTo(x1, y0 + len);
+        c.moveTo(x0, y1 - len); c.lineTo(x0, y1); c.lineTo(x0 + len, y1);
+        c.moveTo(x1 - len, y1); c.lineTo(x1, y1); c.lineTo(x1, y1 - len);
+        c.stroke();
+
+        // Subtle center reticle ring + dot
+        c.globalAlpha = 0.65;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(cx, cy, 10, 0, Math.PI * 2);
+        c.stroke();
+
+        c.globalAlpha = 1;
+        c.fillStyle = '#FFFFFF';
+        c.beginPath();
+        c.arc(cx, cy, 2.8, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      function drawKinematicsPanel(c, x, y, w, h) {
+        c.save();
+        c.beginPath();
+        c.rect(x, y, w, h);
+        c.clip();
+
+        // Dark teal panel (#0B252C)
+        c.fillStyle = '#0B252C';
+        c.fillRect(x, y, w, h);
+
+        // Subtle grid
+        c.strokeStyle = 'rgba(45, 212, 191, 0.09)';
+        c.lineWidth = 1;
+        for (let gx = x + 24; gx < x + w; gx += 24) {
+          c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke();
+        }
+        for (let gy = y + 24; gy < y + h; gy += 24) {
+          c.beginPath(); c.moveTo(x, gy); c.lineTo(x + w, gy); c.stroke();
+        }
+
+        // Threshold dashed line
+        const thresh = Number(el.lipThresh.value);
+        const plotTop = y + 32;
+        const plotBot = y + h - 22;
+        const plotH = plotBot - plotTop;
+        const threshY = plotBot - (thresh / 100) * plotH;
+
+        c.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        c.setLineDash([4, 4]);
+        c.beginPath();
+        c.moveTo(x + 10, threshY);
+        c.lineTo(x + w - 10, threshY);
+        c.stroke();
+        c.setLineDash([]);
+
+        // Draw Lip Aperture Bars (soft cyan fill)
+        const n = state.fluxHistory.length;
+        const stepX = (w - 20) / Math.max(1, n - 1);
+        for (let i = 0; i < n; i++) {
+          const apH = (state.apertureHistory[i] / 100) * plotH * 0.65;
+          const bx = x + 10 + i * stepX;
+          c.fillStyle = 'rgba(45, 212, 191, 0.16)';
+          c.fillRect(bx - 1.2, plotBot - apH, 2.4, apH);
+        }
+
+        // Draw Lip Motion Waveform line (cyan-white #CCFBF1, active peaks orange #F97316)
+        c.lineWidth = 2.6;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        for (let i = 1; i < n; i++) {
+          const v0 = state.fluxHistory[i - 1];
+          const v1 = state.fluxHistory[i];
+          const x0 = x + 10 + (i - 1) * stepX;
+          const y0 = plotBot - (v0 / 100) * plotH;
+          const x1 = x + 10 + i * stepX;
+          const y1 = plotBot - (v1 / 100) * plotH;
+
+          const active = v1 >= thresh;
+          c.strokeStyle = active ? '#F97316' : '#CCFBF1';
+          c.beginPath();
+          c.moveTo(x0, y0);
+          c.lineTo(x1, y1);
+          c.stroke();
+        }
+
+        // Top labels
+        c.fillStyle = state.isSpeaking ? '#F97316' : 'rgba(204, 251, 241, 0.72)';
+        c.font = '700 10px "JetBrains Mono", monospace';
+        c.fillText(state.isSpeaking ? 'SILENT SPEECH • ACTIVE' : 'LIP KINEMATICS • IDLE', x + 10, y + 18);
+
+        // Buffer indicator bottom-left
+        c.fillStyle = 'rgba(138, 176, 188, 0.85)';
+        c.font = '600 10px "JetBrains Mono", monospace';
+        c.fillText(`SEQ ${state.lipFrames.length}/${MAX_LIP_FRAMES}f • NO AUDIO`, x + 10, y + h - 7);
+
+        c.restore();
+      }
+
+      function drawDecodedPaper(c, x, y, w, h, now) {
+        c.save();
+        c.beginPath();
+        c.rect(x, y, w, h);
+        c.clip();
+
+        c.fillStyle = '#FBF7EE';
+        c.fillRect(x, y, w, h);
+
+        const lineStep = 30;
+        c.strokeStyle = '#D6D3C9';
+        c.lineWidth = 1.1;
+        for (let ly = y + 34; ly < y + h; ly += lineStep) {
+          c.beginPath(); c.moveTo(x, ly); c.lineTo(x + w, ly); c.stroke();
+        }
+
+        c.strokeStyle = 'rgba(239, 68, 68, 0.22)';
+        c.beginPath(); c.moveTo(x + 22, y); c.lineTo(x + 22, y + h); c.stroke();
+
+        const full = state.decodedFullText || '';
+        if (state.decodedVisibleCount < full.length && now - state.lastCharRevealMs > 65) {
+          state.decodedVisibleCount++;
+          state.lastCharRevealMs = now;
+        }
+
+        const visible = full.slice(0, state.decodedVisibleCount);
+        if (!visible) {
+          c.fillStyle = '#9C9688';
+          c.font = '500 13px Inter, sans-serif';
+          c.fillText(state.isDecoding ? 'Membaca gerak bibir...' : 'Ucapan tanpa suara tampil di sini...', x + 30, y + 30);
+          c.restore();
+          return;
+        }
+
+        c.font = '700 27px "Caveat", "Segoe Script", cursive, sans-serif';
+        const maxLineW = w - 42;
+        const words = visible.split(/(\s+)/);
+        const lines = [];
+        let cur = '';
+        for (const token of words) {
+          const test = cur + token;
+          if (c.measureText(test).width > maxLineW && cur.trim().length > 0) {
+            lines.push(cur);
+            cur = token.trimStart();
+          } else {
+            cur = test;
+          }
+        }
+        if (cur.length > 0) lines.push(cur);
+
+        const maxLines = Math.floor((h - 14) / lineStep);
+        const startIdx = Math.max(0, lines.length - maxLines);
+
+        for (let li = startIdx; li < lines.length; li++) {
+          const lineStr = lines[li];
+          const baselineY = y + 30 + (li - startIdx) * lineStep;
+          const isLastLine = (li === lines.length - 1);
+
+          if (isLastLine && lineStr.length > 0) {
+            const head = lineStr.slice(0, -1);
+            const tail = lineStr.slice(-1);
+            c.fillStyle = '#1E293B';
+            c.fillText(head, x + 30, baselineY);
+            const headW = c.measureText(head).width;
+            c.fillStyle = '#F97316';
+            c.fillText(tail, x + 30 + headW, baselineY);
+          } else {
+            c.fillStyle = '#1E293B';
+            c.fillText(lineStr, x + 30, baselineY);
+          }
+        }
+        c.restore();
+      }
+
+      function renderHUD(now) {
+        const hasFrame = renderVideoToBuffers();
+        if (hasFrame) {
+          ctx.drawImage(frameCanvas, 0, 0, W, H);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, '#0B222A');
+          grad.addColorStop(1, '#061116');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.fillStyle = 'rgba(204, 251, 241, 0.88)';
+          ctx.font = '700 26px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Lip Motion Reader 9:16', W / 2, H / 2 - 20);
+          ctx.fillStyle = 'rgba(138, 176, 188, 0.85)';
+          ctx.font = '500 17px Inter, sans-serif';
+          ctx.fillText('Pilih Upload Video atau Kamera Live', W / 2, H / 2 + 16);
+          ctx.fillText('lalu ketuk MULUT objek di layar', W / 2, H / 2 + 44);
+          ctx.textAlign = 'left';
+        }
+
+        const px = state.smoothX * (W / TW);
+        const py = state.smoothY * (H / TH);
+
+        // Main Frame Mouth Lock Brackets
+        if (state.locked) {
+          const boxColor = state.isSpeaking ? '#F97316' : '#2DD4BF';
+          drawMouthTargetBox(ctx, px, py, 86, 56, boxColor);
+        }
+
+        if (!el.chkShowHud.checked) return;
+
+        // Floating 3-Panel Card (top-left)
+        const cardX = 24;
+        const cardY = 28;
+        const cardW = 282;
+        const hZoom = 186;
+        const hKin = 162;
+        const hPaper = 156;
+        const cardH = hZoom + hKin + hPaper;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 18);
+        ctx.fillStyle = '#0B252C';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 18);
+        ctx.clip();
+
+        // PANEL 1: LIVE MOUTH ZOOM
+        const zoomFactor = Number(el.zoomSlider.value);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cardX, cardY, cardW, hZoom);
+        ctx.clip();
+        ctx.fillStyle = '#07181E';
+        ctx.fillRect(cardX, cardY, cardW, hZoom);
+
+        if (hasFrame) {
+          const cropW = cardW / zoomFactor;
+          const cropH = hZoom / zoomFactor;
+          const srcX = Math.max(0, Math.min(W - cropW, px - cropW / 2));
+          const srcY = Math.max(0, Math.min(H - cropH, py - cropH / 2));
+          ctx.drawImage(frameCanvas, srcX, srcY, cropW, cropH, cardX, cardY, cardW, hZoom);
+        }
+
+        const zcx = cardX + cardW / 2;
+        const zcy = cardY + hZoom / 2;
+        drawMouthTargetBox(ctx, zcx, zcy, 150, 92, state.locked ? (state.isSpeaking ? '#F97316' : '#2DD4BF') : '#94A3B8');
+
+        // Top mini label pill
+        ctx.fillStyle = 'rgba(7, 19, 24, 0.74)';
+        roundRectPath(ctx, cardX + 10, cardY + 10, 146, 22, 11);
+        ctx.fill();
+        ctx.fillStyle = state.locked ? (state.isSpeaking ? '#F97316' : '#2DD4BF') : '#94A3B8';
+        ctx.beginPath();
+        ctx.arc(cardX + 21, cardY + 21, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#CCFBF1';
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.fillText(state.locked ? `LIP ZOOM ${zoomFactor.toFixed(1)}x` : 'TAP MULUT', cardX + 31, cardY + 25);
+        ctx.restore();
+
+        // Divider 1
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+        ctx.fillRect(cardX, cardY + hZoom - 1, cardW, 2);
+
+        // PANEL 2: LIP KINEMATICS WAVEFORM
+        const kinY = cardY + hZoom;
+        drawKinematicsPanel(ctx, cardX, kinY, cardW, hKin);
+
+        // Divider 2
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.fillRect(cardX, kinY + hKin - 1, cardW, 2);
+
+        // PANEL 3: DECODED SPEECH PAPER
+        const paperY = kinY + hKin;
+        drawDecodedPaper(ctx, cardX, paperY, cardW, hPaper, now);
+
+        ctx.restore();
+        ctx.save();
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 18);
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        if (state.isRecording) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+          roundRectPath(ctx, W - 96, 28, 72, 28, 14);
+          ctx.fill();
+          ctx.fillStyle = '#EF4444';
+          ctx.beginPath();
+          ctx.arc(W - 78, 42, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 12px "JetBrains Mono", monospace';
+          ctx.fillText('REC', W - 66, 46);
+          ctx.restore();
+        }
+      }
+
+      // ==========================================================
+      // MAIN ANIMATION LOOP
+      // ==========================================================
+      function tick(now) {
+        stepTracker(now);
+        renderHUD(now);
+
+        if (state.mode === 'upload' && state.hasSource && isFinite(video.duration) && video.duration > 0) {
+          if (!video.paused) {
+            el.seekSlider.value = Math.round((video.currentTime / video.duration) * 1000);
+          }
+          el.pbTime.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      // ==========================================================
+      // TAP-TO-LOCK MOUTH
+      // ==========================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!state.hasSource) return;
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((e.clientX - rect.left) / rect.width) * W;
+        const cy = ((e.clientY - rect.top) / rect.height) * H;
+        lockMouthAtCanvas(cx, cy);
+      });
+
+      // ==========================================================
+      // VIDEO & CAMERA CONTROLS
+      // ==========================================================
+      function stopCamera() {
+        if (state.mediaStream) {
+          state.mediaStream.getTracks().forEach((t) => t.stop());
+          state.mediaStream = null;
+        }
+      }
+
+      el.tabUpload.addEventListener('click', () => {
+        stopCamera();
+        state.mode = 'upload';
+        el.tabUpload.classList.add('active');
+        el.tabCamera.classList.remove('active');
+        el.panelUpload.style.display = 'grid';
+        el.panelCamera.style.display = 'none';
+        if (video.src && !video.srcObject) el.playbackBar.classList.add('visible');
+      });
+
+      el.tabCamera.addEventListener('click', () => {
+        video.pause();
+        state.mode = 'camera';
+        el.tabCamera.classList.add('active');
+        el.tabUpload.classList.remove('active');
+        el.panelUpload.style.display = 'none';
+        el.panelCamera.style.display = 'grid';
+        el.playbackBar.classList.remove('visible');
+      });
+
+      el.btnPickVideo.addEventListener('click', () => el.videoInput.click());
+      el.videoInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        stopCamera();
+
+        video.onloadeddata = () => {
+          state.hasSource = true;
+          state.locked = false;
+          state.lipFrames = [];
+          el.playbackBar.classList.add('visible');
+          el.btnRecordUpload.disabled = false;
+          el.tapHint.textContent = 'Ketuk MULUT pembicara, lalu tekan ▶ Play';
+          el.tapHint.classList.remove('hidden');
+          try { video.currentTime = 0.05; } catch (_) {}
+          setStatus('VIDEO SIAP', 'active');
+        };
+
+        video.srcObject = null;
+        video.src = URL.createObjectURL(file);
+        video.muted = el.chkMuteVideo.checked;
+        video.loop = false;
+        video.load();
+      });
+
+      el.chkMuteVideo.addEventListener('change', () => {
+        video.muted = el.chkMuteVideo.checked;
+      });
+
+      el.btnPlayPause.addEventListener('click', async () => {
+        if (!state.hasSource) return;
+        video.muted = el.chkMuteVideo.checked;
+        if (video.paused) {
+          await video.play();
+          el.btnPlayPause.textContent = '⏸ Pause';
+        } else {
+          video.pause();
+          el.btnPlayPause.textContent = '▶ Play';
+        }
+      });
+
+      video.addEventListener('ended', () => {
+        el.btnPlayPause.textContent = '▶ Play';
+        if (state.isRecording) stopRecording();
+      });
+
+      el.seekSlider.addEventListener('input', () => {
+        if (!isFinite(video.duration)) return;
+        video.currentTime = (Number(el.seekSlider.value) / 1000) * video.duration;
+        state.prevMouthLuma = null;
+      });
+
+      el.btnSpeedHalf.addEventListener('click', () => {
+        video.playbackRate = 0.5;
+        el.btnSpeedHalf.classList.add('btn-tab', 'active');
+        el.btnSpeedNorm.classList.remove('active');
+      });
+
+      el.btnSpeedNorm.addEventListener('click', () => {
+        video.playbackRate = 1.0;
+        el.btnSpeedNorm.classList.add('btn-tab', 'active');
+        el.btnSpeedHalf.classList.remove('active');
+      });
+
+      el.btnRestartVid.addEventListener('click', () => {
+        video.currentTime = 0;
+        state.lipFrames = [];
+        state.prevMouthLuma = null;
+      });
+
+      async function startCamera() {
+        try {
+          stopCamera();
+          // Pure visual silent lip-reading: request video only (no mic needed!)
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: state.facingMode,
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+          state.mediaStream = stream;
+          video.src = '';
+          video.srcObject = stream;
+          video.muted = true;
+          await video.play();
+
+          state.hasSource = true;
+          state.locked = false;
+          state.lipFrames = [];
+          el.chkMirror.checked = (state.facingMode === 'user');
+          el.btnFlipCam.disabled = false;
+          el.btnRecordCam.disabled = false;
+          el.tapHint.textContent = 'Ketuk MULUT objek di layar untuk mengunci';
+          el.tapHint.classList.remove('hidden');
+          setStatus('KAMERA AKTIF', 'active');
+        } catch (err) {
+          alert('Gagal membuka kamera: ' + err.message + '\nPastikan dibuka lewat HTTPS (GitHub Pages) atau localhost dan izin kamera diberikan.');
+        }
+      }
+
+      el.btnStartCam.addEventListener('click', startCamera);
+      el.btnFlipCam.addEventListener('click', () => {
+        state.facingMode = (state.facingMode === 'user') ? 'environment' : 'user';
+        startCamera();
+      });
+
+      // ==========================================================
+      // 9:16 VIDEO EXPORT
+      // ==========================================================
+      function pickSupportedMime() {
+        const candidates = [
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        for (const mime of candidates) {
+          if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime)) {
+            return mime;
+          }
+        }
+        return '';
+      }
+
+      async function toggleRecording() {
+        if (state.isRecording) {
+          stopRecording();
+          return;
+        }
+        if (!state.hasSource) return;
+
+        const stream = canvas.captureStream(30);
+        const mime = pickSupportedMime();
+        state.recordedChunks = [];
+        try {
+          state.recorder = mime
+            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 })
+            : new MediaRecorder(stream);
+        } catch (err) {
+          alert('MediaRecorder gagal dimulai di browser ini: ' + err.message);
+          return;
+        }
+
+        state.recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) state.recordedChunks.push(ev.data);
+        };
+
+        state.recorder.onstop = () => {
+          const finalMime = state.recorder.mimeType || mime || 'video/webm';
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(state.recordedChunks, { type: finalMime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          a.href = url;
+          a.download = `lip-reader-hud-9x16-${stamp}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        };
+
+        state.recorder.start(250);
+        state.isRecording = true;
+        setStatus('MEREKAM...', 'rec');
+        el.btnRecordUpload.textContent = '⏹ Stop & Unduh';
+        el.btnRecordCam.textContent = '⏹ Stop';
+        el.btnRecordUpload.classList.replace('btn-orange', 'btn-danger');
+        el.btnRecordCam.classList.replace('btn-orange', 'btn-danger');
+
+        if (state.mode === 'upload' && video.paused) {
+          await video.play();
+          el.btnPlayPause.textContent = '⏸ Pause';
+        }
+      }
+
+      function stopRecording() {
+        if (!state.isRecording) return;
+        state.isRecording = false;
+        try { state.recorder.stop(); } catch (_) {}
+        setStatus(state.locked ? 'MULUT TERKUNCI' : 'SELESAI', 'active');
+        el.btnRecordUpload.textContent = '⏺ Rekam 9:16';
+        el.btnRecordCam.textContent = '⏺ Rekam';
+        el.btnRecordUpload.classList.replace('btn-danger', 'btn-orange');
+        el.btnRecordCam.classList.replace('btn-danger', 'btn-orange');
+      }
+
+      el.btnRecordUpload.addEventListener('click', toggleRecording);
+      el.btnRecordCam.addEventListener('click', toggleRecording);
+
+      // ==========================================================
+      // OTHER CONTROLS
+      // ==========================================================
+      el.btnUnlock.addEventListener('click', () => {
+        state.locked = false;
+        state.template = null;
+        state.prevMouthLuma = null;
+        el.tapHint.classList.remove('hidden');
+        setStatus('SIAP KUNCI', '');
+      });
+
+      el.btnClearFrames.addEventListener('click', () => {
+        state.lipFrames = [];
+        el.lipMotionText.textContent = `${state.speechScore}% • Buffer: 0/${MAX_LIP_FRAMES} frame`;
+      });
+
+      el.btnClearText.addEventListener('click', () => {
+        state.decodedFullText = '';
+        state.decodedVisibleCount = 0;
+        el.manualTextInput.value = '';
+      });
+
+      el.manualTextInput.addEventListener('input', () => {
+        state.decodedFullText = el.manualTextInput.value;
+        state.decodedVisibleCount = state.decodedFullText.length;
+      });
+
+      el.lipThresh.addEventListener('input', () => {
+        el.valLipThresh.textContent = el.lipThresh.value + '%';
+        el.meterThresh.style.left = el.lipThresh.value + '%';
+      });
+      el.meterThresh.style.left = el.lipThresh.value + '%';
+
+      el.zoomSlider.addEventListener('input', () => {
+        el.valZoom.textContent = Number(el.zoomSlider.value).toFixed(1) + 'x';
+      });
+
+      el.smoothSlider.addEventListener('input', () => {
+        el.valSmooth.textContent = Number(el.smoothSlider.value).toFixed(2);
+      });
+    })();
+  </script>
 </body>
 </html>
